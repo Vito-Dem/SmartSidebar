@@ -1,0 +1,17 @@
+<c:CardBase x:Class="SmartSidebar.Cards.WeatherCard"
+            xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:c="clr-namespace:SmartSidebar.Cards">
+    <StackPanel>
+        <DockPanel x:Name="Now">
+            <TextBlock x:Name="Icon" Style="{StaticResource Glyph}" FontSize="38" Foreground="{StaticResource Butter}" Margin="0,0,14,0"/>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="Temp" FontSize="28" FontWeight="SemiBold"/>
+                <TextBlock x:Name="Desc" Style="{StaticResource Small}"/>
+            </StackPanel>
+        </DockPanel>
+        <WrapPanel x:Name="Chips" Margin="0,10,0,0"/>
+        <TextBlock x:Name="Empty" Style="{StaticResource Small}" TextWrapping="Wrap"
+                   Text="Scegli la tua città in Personalizza, scheda Meteo."/>
+    </StackPanel>
+</c:CardBase>

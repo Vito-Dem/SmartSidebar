@@ -1,0 +1,14 @@
+<c:CardBase x:Class="SmartSidebar.Cards.NetCard"
+            xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:c="clr-namespace:SmartSidebar.Cards">
+    <StackPanel>
+        <WrapPanel Margin="0,0,0,8">
+            <Border Style="{StaticResource Pill}" Background="{StaticResource Sky}"><TextBlock x:Name="Down"/></Border>
+            <Border Style="{StaticResource Pill}" Background="{StaticResource Mint}"><TextBlock x:Name="Up"/></Border>
+        </WrapPanel>
+        <Grid Height="34">
+            <Polyline x:Name="History" Height="34" Stroke="{StaticResource Sky}" StrokeThickness="1.5" StrokeLineJoin="Round"/>
+        </Grid>
+    </StackPanel>
+</c:CardBase>

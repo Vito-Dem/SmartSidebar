@@ -1,0 +1,248 @@
+﻿using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+using SmartSidebar.Cards;
+using SmartSidebar.Core;
+
+namespace SmartSidebar;
+
+/// <summary>Barra agganciata al bordo sinistro (AppBar di Windows): le altre finestre non la coprono.</summary>
+public partial class MainWindow : Window
+{
+    const int HotkeyToggle = 1, HotkeyPalette = 2, WM_HOTKEY = 0x0312, ABE_LEFT = 0, ABN_POSCHANGED = 1;
+    const uint MOD_ALT = 0x1, MOD_CONTROL = 0x2, MOD_NOREPEAT = 0x4000;
+    const uint ABM_NEW = 0, ABM_REMOVE = 1, ABM_QUERYPOS = 2, ABM_SETPOS = 3;
+    const uint SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
+    const int SM_CYSCREEN = 1;
+
+    readonly int _appBarMsg = RegisterWindowMessage("SmartSidebar.AppBar");
+    readonly List<CardBase> _cards = [];
+    IntPtr _hwnd;
+    bool _docked, _shown;
+    PaletteWindow? _palette;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        ContentRendered += (_, _) =>
+        {
+            Animate(true);
+            if (Config.Current.FirstRun) Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(OpenSettings));
+        };
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        timer.Tick += (_, _) => UpdateClock();
+        timer.Start();
+        UpdateClock();
+        BuildCards();
+        // le caselle di testo col cursore chiedono di restare visibili a ogni aggiornamento e riportano
+        // lo scroll su di se': lo scroll lo decide solo chi usa la rotellina
+        CardHost.RequestBringIntoView += (_, e) => e.Handled = true;
+    }
+
+    void UpdateClock()
+    {
+        var now = DateTime.Now;
+        var hello = now.Hour switch { >= 5 and < 12 => "Buongiorno", >= 12 and < 18 => "Buon pomeriggio", >= 18 and < 23 => "Buonasera", _ => "Buonanotte" };
+        var name = Config.Current.UserName;
+        Greeting.Text = name.Length > 0 ? $"{hello}, {name} ✿" : $"{hello} ✿";
+        TimeText.Text = now.ToString("HH:mm");
+        DateText.Text = now.ToString("dddd d MMMM");
+    }
+
+    // ---- card
+
+    static CardBase? Create(string id) => id switch
+    {
+        "calendario" => new CalendarCard(),
+        "dafare" => new TodoCard(),
+        "meteo" => new WeatherCard(),
+        "acqua" => new WaterCard(),
+        "schermo" => new ScreenCard(),
+        "musica" => new MusicCard(),
+        "posta" => new MailCard(),
+        "focus" => new FocusCard(),
+        "pc" => new PcCard(),
+        "rete" => new NetCard(),
+        "servizi" => new ServicesCard(),
+        "porte" => new PortsCard(),
+        "git" => new GitCard(),
+        "appunti" => new NotesCard(),
+        "azioni" => new ActionsCard(),
+        _ => null,
+    };
+
+    void BuildCards()
+    {
+        foreach (var c in _cards) c.Shutdown();
+        _cards.Clear();
+        CardHost.Children.Clear();
+        foreach (var s in Config.Current.CardLayout().Where(s => s.Show))
+        {
+            if (Create(s.Id) is not { } card) continue;
+            _cards.Add(card);
+            CardHost.Children.Add(card.Wrap(Config.AllCards.First(a => a.Id == s.Id)));
+        }
+    }
+
+    T? Card<T>() where T : CardBase => _cards.OfType<T>().FirstOrDefault();
+
+    void OpenSettings()
+    {
+        var w = new SettingsWindow { Owner = this };
+        if (w.ShowDialog() != true) return;
+        BuildCards();
+        UpdateClock();
+    }
+
+    // ---- comandi veloci
+
+    List<PaletteItem> PaletteItems()
+    {
+        var cfg = Config.Current;
+        var items = new List<PaletteItem>();
+        var projects = DevSources.Projects(cfg.ProjectsRoot);
+        items.AddRange(projects.Select(p => new PaletteItem($"apri {p.Name}", "progetto in VS Code", () => Ui.OpenProject(p.Path))));
+        items.AddRange(projects.Select(p => new PaletteItem($"cartella {p.Name}", "Esplora file", () => Ui.Open(p.Path, "folder"))));
+        items.AddRange(cfg.Actions.Select(a => new PaletteItem(a.Label, "azione", () => Ui.Open(a.Target, a.Kind))));
+        void Add(string title, string sub, Action run) => items.Add(new(title, sub, run));
+        Add("musica play / pausa", "lettore attivo", () => _ = Music.PlayPause());
+        Add("musica brano successivo", "lettore attivo", () => _ = Music.Next());
+        Add("musica brano precedente", "lettore attivo", () => _ = Music.Previous());
+        Add("posta", "apri Outlook", Mail.OpenOutlook);
+        Add("scrivi mail", "nuovo messaggio", () => Ui.Open("mailto:"));
+        Add("focus avvia / ferma", "timer di 25 minuti", () => Card<FocusCard>()?.Toggle());
+        Add("acqua sorso bevuto", "segna un sorso dalla bottiglia", () => Card<WaterCard>()?.Drink());
+        Add("da fare", "scrivi una cosa da fare", () => { Activate(); Card<TodoCard>()?.FocusInput(); });
+        Add("volume su", "+10%", () => Card<ScreenCard>()?.VolumeStep(10));
+        Add("volume giù", "-10%", () => Card<ScreenCard>()?.VolumeStep(-10));
+        Add("volume muto", "audio sì / no", () => Card<ScreenCard>()?.ToggleMute());
+        Add("luminosità più", "+10% su tutti gli schermi", () => Card<ScreenCard>()?.BrightStep(10));
+        Add("luminosità meno", "-10% su tutti gli schermi", () => Card<ScreenCard>()?.BrightStep(-10));
+        Add("luce calda", "accendi / spegni per la sera", () => Card<ScreenCard>()?.ToggleWarm());
+        Add("appunti", "apri " + NotesCard.File, () => Ui.Open(Store.PathOf(NotesCard.File), "file"));
+        Add("aggiorna", "rileggi tutti i dati", Poller.Refresh);
+        Add("nascondi", "Ctrl+Alt+S", Toggle);
+        Add("personalizza", "nome, card, meteo, acqua", OpenSettings);
+        Add("esci", "chiudi SmartSidebar", Exit);
+        return items;
+    }
+
+    void OpenPalette()
+    {
+        if (_palette != null) { _palette.Close(); return; }
+        _palette = new PaletteWindow(PaletteItems());
+        _palette.Closed += (_, _) => _palette = null;
+        _palette.Show();
+    }
+
+    void Palette_Click(object sender, RoutedEventArgs e) => OpenPalette();
+    void Refresh_Click(object sender, RoutedEventArgs e) => Poller.Refresh();
+    void Settings_Click(object sender, RoutedEventArgs e) => OpenSettings();
+    void Hide_Click(object sender, RoutedEventArgs e) => Toggle();
+    void Exit_Click(object sender, RoutedEventArgs e) => Exit();
+
+    void Exit() => Animate(false, Close);
+
+    // ---- AppBar, scorciatoie, animazione
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        _hwnd = new WindowInteropHelper(this).Handle;
+        HwndSource.FromHwnd(_hwnd).AddHook(WndProc);
+        var busy = new List<string>();
+        if (!RegisterHotKey(_hwnd, HotkeyToggle, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'S')) busy.Add("Ctrl+Alt+S");
+        if (!RegisterHotKey(_hwnd, HotkeyPalette, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'J')) busy.Add("Ctrl+Alt+J");
+        if (busy.Count > 0)
+            MessageBox.Show($"{string.Join(" e ", busy)} già usate da un altro programma.\nTasto destro sulla barra per gli stessi comandi.", "SmartSidebar");
+        Dock();
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        foreach (var c in _cards) c.Shutdown();
+        if (Display.Warm > 0) Display.SetWarm(0);  // non lasciare lo schermo arancione dopo la chiusura
+        Undock();
+        UnregisterHotKey(_hwnd, HotkeyToggle);
+        UnregisterHotKey(_hwnd, HotkeyPalette);
+        base.OnClosed(e);
+    }
+
+    void Dock()
+    {
+        if (!_docked)
+        {
+            var abd = NewData();
+            abd.uCallbackMessage = _appBarMsg;
+            SHAppBarMessage(ABM_NEW, ref abd);
+            _docked = true;
+        }
+        Reposition();
+    }
+
+    void Undock()
+    {
+        if (!_docked) return;
+        var abd = NewData();
+        SHAppBarMessage(ABM_REMOVE, ref abd);
+        _docked = false;
+    }
+
+    // Chiede a Windows lo spazio sul bordo sinistro dello schermo principale e ci mette la finestra (pixel fisici).
+    void Reposition()
+    {
+        int width = (int)(Width * VisualTreeHelper.GetDpi(this).DpiScaleX);
+        var abd = NewData();
+        abd.uEdge = ABE_LEFT;
+        abd.rc = new RECT { left = 0, top = 0, right = width, bottom = GetSystemMetrics(SM_CYSCREEN) };
+        SHAppBarMessage(ABM_QUERYPOS, ref abd);
+        abd.rc.right = abd.rc.left + width;
+        SHAppBarMessage(ABM_SETPOS, ref abd);
+        SetWindowPos(_hwnd, IntPtr.Zero, abd.rc.left, abd.rc.top, width, abd.rc.bottom - abd.rc.top,
+                     SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+
+    void Toggle()
+    {
+        if (_shown) Animate(false, () => { Undock(); Hide(); });
+        else { Show(); Dock(); Animate(true); }
+    }
+
+    // Scorre da/verso sinistra con dissolvenza; parte dal punto attuale, quindi si puo' invertire a meta'.
+    void Animate(bool show, Action? done = null)
+    {
+        _shown = show;
+        var duration = TimeSpan.FromMilliseconds(show ? 280 : 200);
+        var ease = new CubicEase { EasingMode = show ? EasingMode.EaseOut : EasingMode.EaseIn };
+        var slide = new DoubleAnimation(show ? 0 : -Width, duration) { EasingFunction = ease };
+        if (done != null) slide.Completed += (_, _) => { if (_shown == show) done(); };
+        Slide.BeginAnimation(TranslateTransform.XProperty, slide);
+        Panel.BeginAnimation(OpacityProperty, new DoubleAnimation(show ? 1 : 0, duration) { EasingFunction = ease });
+    }
+
+    IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == WM_HOTKEY && wParam == HotkeyToggle) { Toggle(); handled = true; }
+        else if (msg == WM_HOTKEY && wParam == HotkeyPalette) { OpenPalette(); handled = true; }
+        else if (msg == _appBarMsg && wParam == ABN_POSCHANGED && _docked) Reposition();
+        return IntPtr.Zero;
+    }
+
+    APPBARDATA NewData() => new() { cbSize = Marshal.SizeOf<APPBARDATA>(), hWnd = _hwnd };
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct RECT { public int left, top, right, bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct APPBARDATA { public int cbSize; public IntPtr hWnd; public int uCallbackMessage; public int uEdge; public RECT rc; public IntPtr lParam; }
+
+    [DllImport("shell32.dll")] static extern IntPtr SHAppBarMessage(uint msg, ref APPBARDATA data);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int RegisterWindowMessage(string name);
+    [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr hWnd, int id, uint mods, uint vk);
+    [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+    [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+}

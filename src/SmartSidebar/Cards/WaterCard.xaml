@@ -1,0 +1,25 @@
+<c:CardBase x:Class="SmartSidebar.Cards.WaterCard"
+            xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:c="clr-namespace:SmartSidebar.Cards">
+    <DockPanel>
+        <!-- bottiglia: l'acqua che resta scende sorso dopo sorso -->
+        <Border x:Name="Bottle" Width="44" Height="84" CornerRadius="12" Background="{StaticResource Field}"
+                Margin="0,0,14,0" VerticalAlignment="Top">
+            <Border.Clip>
+                <RectangleGeometry Rect="0,0,44,84" RadiusX="12" RadiusY="12"/>
+            </Border.Clip>
+            <Border x:Name="Level" Background="{StaticResource Sky}" VerticalAlignment="Bottom" Height="84"/>
+        </Border>
+        <StackPanel>
+            <TextBlock x:Name="Big" FontSize="16" FontWeight="SemiBold"/>
+            <TextBlock x:Name="Left" Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            <TextBlock x:Name="Status" Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,2,0,8"/>
+            <WrapPanel>
+                <Button x:Name="Sip" Style="{StaticResource Chip}" Background="{StaticResource Sky}" Click="Sip_Click"/>
+                <Button Style="{StaticResource Chip}" Background="{StaticResource Field}" Foreground="{StaticResource Text}"
+                        Content="annulla" Click="Undo_Click"/>
+            </WrapPanel>
+        </StackPanel>
+    </DockPanel>
+</c:CardBase>
