@@ -6,10 +6,11 @@
         AllowsTransparency="True" Background="Transparent">
     <Window.ContextMenu>
         <ContextMenu>
-            <MenuItem Header="Comandi veloci" InputGestureText="Ctrl+Alt+J" Click="Palette_Click"/>
+            <MenuItem x:Name="PaletteMenu" Header="Comandi veloci" Click="Palette_Click"/>
             <MenuItem Header="Aggiorna" Click="Refresh_Click"/>
-            <MenuItem Header="Personalizza" Click="Settings_Click"/>
-            <MenuItem Header="Nascondi" InputGestureText="Ctrl+Alt+S" Click="Hide_Click"/>
+            <MenuItem x:Name="AllItem" Header="Mostra tutte le card" Click="All_Click"/>
+            <MenuItem Header="Impostazioni" Click="Settings_Click"/>
+            <MenuItem x:Name="HideItem" Header="Nascondi" Click="Hide_Click"/>
             <Separator/>
             <MenuItem Header="Esci" Click="Exit_Click"/>
         </ContextMenu>
@@ -29,8 +30,8 @@
                     <TextBlock x:Name="DateText" Foreground="{StaticResource Sub}"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
-                    <Button Style="{StaticResource Round}" Content="&#xE721;" Click="Palette_Click" ToolTip="Comandi veloci (Ctrl+Alt+J)"/>
-                    <Button Style="{StaticResource Round}" Content="&#xE713;" Click="Settings_Click" ToolTip="Personalizza" Margin="0"/>
+                    <Button x:Name="PaletteButton" Style="{StaticResource Round}" Content="&#xE721;" Click="Palette_Click"/>
+                    <Button Style="{StaticResource Round}" Content="&#xE713;" Click="Settings_Click" ToolTip="Impostazioni" Margin="0"/>
                 </StackPanel>
             </Grid>
             <ScrollViewer VerticalScrollBarVisibility="Hidden" Padding="12,0,12,2" Focusable="False">

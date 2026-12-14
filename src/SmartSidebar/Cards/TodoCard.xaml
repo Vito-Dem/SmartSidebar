@@ -8,8 +8,14 @@
             <TextBlock x:Name="Hint" Text="es. ! domani alle 15 chiamare Mario" Style="{StaticResource Small}"
                        Foreground="{StaticResource Muted}" Margin="9,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
         </Grid>
+        <TextBlock x:Name="Preview" Style="{StaticResource Small}" Foreground="{StaticResource Mint}" TextWrapping="Wrap"
+                   Margin="9,-3,0,8" Visibility="Collapsed"/>
         <StackPanel x:Name="List"/>
         <TextBlock x:Name="Empty" Style="{StaticResource Small}" TextWrapping="Wrap"
-                   Text="Niente da fare oggi. Scrivi sopra e premi Invio: capisco oggi, domani, alle 15, ogni lunedì, ! importante."/>
+                   Text="Niente da fare oggi. Scrivi sopra e premi Invio: capisco oggi, domani, venerdì, il 20 dicembre, alle 15, ogni lunedì, ! importante."/>
+        <Button x:Name="LaterButton" Style="{StaticResource RowButton}" Click="Later_Click" Margin="0,4,0,0" Visibility="Collapsed">
+            <TextBlock x:Name="LaterText" Style="{StaticResource Small}"/>
+        </Button>
+        <StackPanel x:Name="LaterList" Visibility="Collapsed"/>
     </StackPanel>
 </c:CardBase>

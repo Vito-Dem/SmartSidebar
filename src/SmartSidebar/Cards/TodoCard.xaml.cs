@@ -9,6 +9,7 @@ namespace SmartSidebar.Cards;
 public partial class TodoCard : CardBase
 {
     static readonly Todos T = Todos.Instance;
+    static bool _showLater;
     long? _editing;
 
     public TodoCard()
@@ -16,13 +17,29 @@ public partial class TodoCard : CardBase
         InitializeComponent();
         Loaded += (_, _) => { T.Changed += Render; Render(); };
         Unloaded += (_, _) => T.Changed -= Render;
-        Poller.Every(this, TimeSpan.FromSeconds(20), () => T.Due(DateTime.Now), Remind);
+        Poller.Every(this, TimeSpan.FromSeconds(20), () => DateTime.Now, now => Remind(T.Due(now)));
     }
 
     public void FocusInput() => Input.Focus();
 
-    void Input_TextChanged(object sender, TextChangedEventArgs e) =>
+    void Input_TextChanged(object sender, TextChangedEventArgs e)
+    {
         Hint.Visibility = Input.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var p = Todos.Parse(Input.Text);
+        var what = new[] { p.Star ? "importante" : "", p.ExplicitDay || p.Rep != null ? DayName(p.Day) : "", p.Time ?? "", p.Rep != null ? Todos.RepText(p.Rep) : "" }
+                   .Where(s => s.Length > 0).ToList();
+        // si vede subito come e' stata capita la frase, prima di premere Invio
+        Preview.Text = $"{string.Join(" · ", what)} → {(p.Text.Length > 0 ? p.Text : "…")}";
+        Preview.Visibility = what.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    static string DayName(DateOnly d) => (d.DayNumber - DateOnly.FromDateTime(DateTime.Today).DayNumber) switch
+    {
+        -1 => "ieri", 0 => "oggi", 1 => "domani",
+        _ => d.ToString(d.Year == DateTime.Today.Year ? "ddd d MMM" : "ddd d MMM yyyy"),
+    };
+
+    void Later_Click(object sender, RoutedEventArgs e) { _showLater = !_showLater; Render(); }
 
     void Input_KeyDown(object sender, KeyEventArgs e)
     {
@@ -49,12 +66,25 @@ public partial class TodoCard : CardBase
         foreach (var t in items) List.Children.Add(Row(t));
         Empty.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         var open = items.Count(t => !t.Done);
-        var later = T.LaterCount();
-        Extra = (open > 0 ? $"{open} da fare" : items.Count > 0 ? "tutto fatto ✓" : "") + (later > 0 ? $" · +{later} dopo" : "");
-        Highlight(false);
+        Extra = open > 0 ? $"{open} da fare" : items.Count > 0 ? "tutto fatto ✓" : "";
+
+        var later = T.Later();
+        LaterButton.Visibility = later.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        LaterText.Text = _showLater ? "Nascondi i prossimi giorni" : later.Count == 1 ? "+ 1 nei prossimi giorni" : $"+ {later.Count} nei prossimi giorni";
+        LaterList.Visibility = _showLater ? Visibility.Visible : Visibility.Collapsed;
+        LaterList.Children.Clear();
+        if (_showLater)
+            foreach (var t in later) LaterList.Children.Add(Row(t, DayName(Todos.DayOf(t))));
+
+        // fatte, eliminate o spostate da qui: il loro avviso non serve piu'
+        foreach (var key in Toast.Keys.Where(k => k.StartsWith(ToastKey)))
+            if (T.Get(long.Parse(key[ToastKey.Length..])) is not { Done: false, Reminded: true }) Toast.Dismiss(key);
+        Highlight(Toast.Keys.Any(k => k.StartsWith(ToastKey)));
     }
 
-    FrameworkElement Row(TodoItem t)
+    const string ToastKey = "dafare:";
+
+    FrameworkElement Row(TodoItem t, string day = "")
     {
         var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2), Background = System.Windows.Media.Brushes.Transparent };
         var check = new CheckBox { IsChecked = t.Done, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), Focusable = false };
@@ -64,11 +94,12 @@ public partial class TodoCard : CardBase
             row.Children.Add(Glyph("", "Sub", Dock.Right, Todos.RepText(t.Rep)));
         if (t.Star)
             row.Children.Add(Glyph("", "Butter", Dock.Right, "importante"));
-        if (t.Time != null)
+        var when = $"{day} {t.Time}".Trim();
+        if (when.Length > 0)
             row.Children.Add(new Border
             {
                 Style = (Style)FindResource("Pill"), Background = Ui.Brush(t.Done ? "Muted" : "Mint"),
-                VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = t.Time },
+                VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = when },
             });
         var text = new TextBlock
         {
@@ -116,10 +147,11 @@ public partial class TodoCard : CardBase
     {
         if (t == null) return;
         T.Reminded(t.Id);
-        Highlight(true);
         Native.MessageBeep(0x40);
-        Toast.Show($"Alle {t.Time}", t.Text, Info.Color,
-                   ("Fatto ✓", () => T.Toggle(t.Id)),
+        var day = Todos.DayOf(t);
+        Toast.Show(ToastKey + t.Id, (day == DateOnly.FromDateTime(DateTime.Today) ? "Alle " : DayName(day) + " alle ") + t.Time, t.Text, Info.Color,
+                   ("Fatto ✓", () => T.SetDone(t.Id, true)),
                    ("Tra 10 min", () => T.SnoozeMinutes(t.Id, 10)));
+        Highlight(true);
     }
 }

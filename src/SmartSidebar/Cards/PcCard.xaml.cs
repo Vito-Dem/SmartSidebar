@@ -8,6 +8,7 @@ public partial class PcCard : CardBase
     const int Slots = 60;  // 2 minuti a una lettura ogni 2 secondi
     readonly CpuMeter _meter = new();
     readonly List<double> _hist = [];
+    DateTime _troubleAt;
 
     public PcCard()
     {
@@ -26,6 +27,10 @@ public partial class PcCard : CardBase
         _hist.Add(s.Cpu);
         if (_hist.Count > Slots) _hist.RemoveAt(0);
         Ui.Spark(History, _hist, 100, Slots);
-        Extra = s.Cpu > 85 ? "sotto sforzo" : "";
+        // la media di 20 secondi: un picco da solo non e' un problema
+        var trouble = Smart.PcTrouble(_hist.Count < 10 ? 0 : _hist.TakeLast(10).Average(), s);
+        Extra = trouble;
+        if (trouble.Length > 0) _troubleAt = DateTime.Now;
+        Useful = DateTime.Now - _troubleAt < TimeSpan.FromMinutes(1);  // non sparisce e ricompare di continuo
     }
 }

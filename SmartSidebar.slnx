@@ -2,4 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/SmartSidebar/SmartSidebar.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SmartSidebar.Tests/SmartSidebar.Tests.csproj" />
+  </Folder>
 </Solution>

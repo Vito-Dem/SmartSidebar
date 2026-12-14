@@ -18,6 +18,7 @@ public partial class WeatherCard : CardBase
     void Render(WeatherNow? w)
     {
         var has = w != null;
+        Useful = has;
         Now.Visibility = Chips.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
         Empty.Visibility = has ? Visibility.Collapsed : Visibility.Visible;
         if (w == null) { Extra = ""; return; }
