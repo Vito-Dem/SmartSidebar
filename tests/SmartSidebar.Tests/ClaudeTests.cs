@@ -60,6 +60,57 @@ public class ClaudeTests
     }
 
     [Fact]
+    public void BarAnimatesOnlyWhileAnAnswerIsNeeded()
+    {
+        bool Needs(ClaudeState st, int sec, bool front = false, string app = "local_1") => ClaudeWatch.NeedsAnswer([S(st, app)], front, T0.AddSeconds(sec));
+        Assert.False(Needs(ClaudeState.Waiting, 2));
+        Assert.True(Needs(ClaudeState.Waiting, 6));
+        Assert.False(Needs(ClaudeState.Waiting, 6, front: true));
+        Assert.True(Needs(ClaudeState.Waiting, 6, front: true, app: ""));
+        Assert.False(Needs(ClaudeState.Done, 60));
+        Assert.False(Needs(ClaudeState.Working, 60));
+    }
+
+    [Fact]
+    public void OldQuestionsStayInTheCardWithoutNoise()
+    {
+        var old = S(ClaudeState.Waiting) with { Since = T0.AddDays(-5) };
+        Assert.Equal(0, At(0, old).Alerts);
+        Assert.Equal(0, At(60, old).Alerts);
+        Assert.False(ClaudeWatch.NeedsAnswer([old], false, T0));
+        Assert.Single(Smart.Current([old], T0));
+    }
+
+    [Fact]
+    public void OpenQuestionsFromTheApp()
+    {
+        ClaudeAsk Ask(string app, int days) => new(app, "cli-" + app, "Chat " + app, "P", T0.AddDays(-days), "confermi?");
+        var running = new List<ClaudeSession> { S(ClaudeState.Done, "ferma") with { Id = "1" }, S(ClaudeState.Working, "lavora") with { Id = "2" } };
+        var list = Claude.Merge(running, [Ask("ferma", 1), Ask("lavora", 1), Ask("chiusa", 2), Ask("scaduta", 8)], T0);
+        Assert.Equal([("1", ClaudeState.Waiting, "confermi?"), ("cli-chiusa", ClaudeState.Waiting, "confermi?"), ("2", ClaudeState.Working, "")],
+                     list.Select(s => (s.Id, s.State, s.Ask)));
+    }
+
+    [Fact]
+    public void ReadsTheAppFiles()
+    {
+        var dir = Directory.CreateTempSubdirectory("claude-app").FullName;
+        var sub = Directory.CreateDirectory(Path.Combine(dir, "a", "b")).FullName;
+        void Write(string name, string json) => File.WriteAllText(Path.Combine(sub, name), json);
+        Write("local_1.json", """{"sessionId":"local_1","cliSessionId":"x","title":"Pulizia","cwd":"C:\\Repo\\Uno","isArchived":false,"standingAsk":{"at":1796821984934},"postTurnSummary":{"needs_action":"conferma"}}""");
+        Write("local_2.json", """{"sessionId":"local_2","title":"Archiviata","isArchived":true,"standingAsk":{"at":1796821984934}}""");
+        Write("local_3.json", """{"sessionId":"local_3","title":"Senza domande","postTurnSummary":{"needs_action":"qualcosa"}}""");
+        Write("local_4.json", """{"sessionId":"local_4","standingAsk":"altro formato"}""");
+        Write("local_5.json", """{"sessi""");
+        var a = Assert.Single(Claude.Asks([dir]));
+        Assert.Equal(("local_1", "x", "Pulizia", "Uno", "conferma"), (a.AppId, a.Id, a.Title, a.Project, a.Text));
+        // risposta data: l'app toglie la domanda dal file
+        Write("local_1.json", """{"sessionId":"local_1","cliSessionId":"x","title":"Pulizia"}""");
+        File.SetLastWriteTimeUtc(Path.Combine(sub, "local_1.json"), DateTime.UtcNow.AddSeconds(5));
+        Assert.Empty(Claude.Asks([dir]));
+    }
+
+    [Fact]
     public void ReadsSessionFiles()
     {
         var dir = Directory.CreateTempSubdirectory("claude-test").FullName;

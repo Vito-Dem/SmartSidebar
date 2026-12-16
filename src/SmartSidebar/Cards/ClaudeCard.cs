@@ -24,11 +24,13 @@ public class ClaudeCard : ListCard
         var (alert, clear) = Watch.Update(list, appInFront, DateTime.Now);
         foreach (var id in clear) Toast.Dismiss(ToastKey + id);
         var cfg = Config.Current.Claude;
+        // con la barra nascosta o dietro un programma a schermo intero non si vede: niente animazione a vuoto
+        Attention(cfg.Animate && IsVisible && Application.Current.MainWindow is { Topmost: true } && ClaudeWatch.NeedsAnswer(list, appInFront, DateTime.Now));
         foreach (var s in alert.Where(s => s.State == ClaudeState.Waiting ? cfg.AlertWaiting : cfg.AlertDone))
         {
             if (cfg.Sound) Native.MessageBeep(0x40);
             (string, Action)[] open = s.AppId.Length > 0 ? [("Apri", () => Claude.Open(s))] : [];
-            Toast.Show(ToastKey + s.Id, s.State == ClaudeState.Waiting ? "Claude ti aspetta" : "Claude ha finito", s.Name, Info.Color, open);
+            Toast.Show(ToastKey + s.Id, s.State == ClaudeState.Waiting ? "Claude ti aspetta" : "Claude ha finito", s.Ask.Length > 0 ? $"{s.Name}\n{s.Ask}" : s.Name, Info.Color, open);
         }
     }
 
@@ -42,8 +44,9 @@ public class ClaudeCard : ListCard
         };
         var pill = Pill(text, Ui.Brush(color));
         pill.Margin = new Thickness(6, 0, 0, 0);
-        var row = Row(TwoLines(s.Name, $"{s.Project} · {Ui.Ago(s.Since)}"), pill, () => Claude.Open(s));
-        row.ToolTip = s.AppId.Length > 0 ? $"{s.Name}\nClic per aprirla" : $"{s.Name}\nAperta in un terminale o in un editor";
+        var row = Row(TwoLines(s.Name, $"{(s.Ask.Length > 0 ? s.Ask : s.Project)} · {Ui.Ago(s.Since)}"), pill, () => Claude.Open(s));
+        var about = s.Ask.Length > 0 ? $"{s.Name}\n{s.Ask}" : s.Name;
+        row.ToolTip = s.AppId.Length > 0 ? $"{about}\nClic per aprirla" : $"{about}\nAperta in un terminale o in un editor";
         return row;
     }
 }

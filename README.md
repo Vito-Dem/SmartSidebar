@@ -83,9 +83,11 @@ Tiscali, Aruba, Yahoo e iCloud, negli altri casi si scrive a mano. «Prova il co
 
 ## Claude
 
-La card legge, senza modificarli, i file che Claude Code tiene in `~/.claude/sessions` (uno per sessione, con lo stato). Non
-serve collegare niente. È un formato interno di Claude: se un aggiornamento lo cambia, la card resta vuota e va adeguata
-(`Core/Claude.cs`). Non vede le chat normali né le sessioni nel cloud.
+La card legge, senza modificarli, i file che Claude Code tiene in `~/.claude/sessions` (uno per sessione, con lo stato) e
+quelli in cui l'app desktop segna le domande rimaste senza risposta (`%LOCALAPPDATA%\Claude-Data`, il pallino arancione nel suo
+elenco): compaiono anche se la sessione è chiusa, per una settimana. Non serve collegare niente. Sono formati interni: se un aggiornamento lo cambia, la card resta vuota e va adeguata
+(`Core/Claude.cs`). Finché Claude aspetta una risposta o un permesso la card si anima, al massimo per un'ora (si spegne dalle sue
+impostazioni). Non vede le chat normali né le sessioni nel cloud.
 
 ## Dati
 
