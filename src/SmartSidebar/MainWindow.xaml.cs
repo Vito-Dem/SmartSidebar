@@ -28,7 +28,7 @@ public partial class MainWindow : Window
     PaletteWindow? _palette;
     SettingsWindow? _settings;
     Release? _update;
-    bool _updating;
+    bool _updating, _foundByHand;
 
     public MainWindow()
     {
@@ -129,15 +129,24 @@ public partial class MainWindow : Window
     async void CheckUpdate()
     {
         if (_updating) return;
-        if (!Config.Current.CheckUpdates || !Updater.CanUpdate) { ShowUpdate(null); return; }
+        if (!Updater.CanUpdate) { ShowUpdate(null); return; }
+        // controllo automatico spento: resta solo quello che si e' cercato a mano dalle impostazioni
+        if (!Config.Current.CheckUpdates) { if (!_foundByHand) ShowUpdate(null); return; }
         try { ShowUpdate(await Updater.Check()); }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }  // senza rete: si riprova al prossimo giro
         catch (Exception e) { Store.Log("controllo aggiornamenti: " + e.Message); }
     }
 
+    /// <summary>Trovato con «Cerca aggiornamenti»: il pallino compare subito, anche col controllo automatico spento.</summary>
+    public void Found(Release r)
+    {
+        _foundByHand = true;
+        ShowUpdate(r);
+    }
+
     void ShowUpdate(Release? r)
     {
-        _update = Config.Current.CheckUpdates ? r : null;
+        _update = r;
         UpdateDot.Visibility = _update != null ? Visibility.Visible : Visibility.Collapsed;
         UpdateDot.ToolTip = _update != null ? $"C'è SmartSidebar {_update.Version}: clic per aggiornare" : null;
     }

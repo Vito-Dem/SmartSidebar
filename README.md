@@ -36,7 +36,8 @@ desktop di .NET 10. Rilancialo per aggiornare. L'avvio con Windows si attiva da 
 Ogni 6 ore la barra guarda le [release su GitHub](https://github.com/Vito-Dem/SmartSidebar/releases): se ce n'è una più
 nuova compare un pallino verde in alto. Cliccandolo arriva un avviso con «Aggiorna»: la barra scarica
 `SmartSidebar-win-x64.zip`, ne controlla l'impronta SHA-256 pubblicata da GitHub, si chiude, copia i file nuovi e riparte.
-Senza quel clic non si installa niente; il controllo si spegne da Impostazioni > Generale. Avviata con `dotnet run` non si
+Senza quel clic non si installa niente; il controllo si spegne da Impostazioni > Generale, dove «Cerca aggiornamenti»
+controlla subito. Avviata con `dotnet run` non si
 aggiorna.
 
 Per pubblicare una versione: alza `<Version>` in `src/SmartSidebar/SmartSidebar.csproj` e manda il tag corrispondente.

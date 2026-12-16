@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Net.Http;
 using System.Windows.Input;
 using Microsoft.Win32;
 using SmartSidebar.Core;
@@ -18,6 +19,7 @@ public class GeneralPage : SettingsPage
     readonly TextBox _name, _toast;
     readonly CheckBox _auto, _updates;
     readonly HotkeyBox _toggle, _palette;
+    readonly TextBlock _updateStatus = new() { Foreground = Ui.Brush("Sub"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
 
     public GeneralPage(Config cfg) : base(cfg)
     {
@@ -35,8 +37,52 @@ public class GeneralPage : SettingsPage
             _updates,
             Note($"Questa è la versione {Updater.Current}. Quando ne esce una nuova compare un pallino verde in alto nella barra: " +
                  "cliccalo per aggiornare. Senza il tuo clic non si installa niente."),
+            UpdateRow(),
             Label("I tuoi dati stanno in " + Store.Dir),
             Chip("Apri la cartella dei dati", "Field", () => Ui.Open(Store.Dir, "folder")));
+    }
+
+    FrameworkElement UpdateRow()
+    {
+        Button search = null!;
+        search = Chip("Cerca aggiornamenti", "Field", () => SearchUpdates(search));
+        search.Margin = new Thickness(0, 0, 10, 0);
+        _updateStatus.Margin = new Thickness(0);
+        var row = Columns([0, 1], search, _updateStatus);
+        row.Margin = new Thickness(0, 10, 0, 0);
+        return row;
+    }
+
+    async void SearchUpdates(Button search)
+    {
+        search.IsEnabled = false;
+        Status("Cerco…", "Sub");
+        try
+        {
+            if (await Updater.Check() is not { } r) Status($"Hai già l'ultima versione ({Updater.Current}).", "Mint");
+            else if (!Updater.CanUpdate) Status($"C'è la versione {r.Version}. Questa è una copia di sviluppo: si aggiorna con installa.ps1.", "Peach");
+            else
+            {
+                (Application.Current.MainWindow as MainWindow)?.Found(r);
+                Status($"C'è la versione {r.Version}: chiudi le impostazioni e clicca il pallino verde in alto nella barra.", "Peach");
+            }
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            Status("Non riesco a collegarmi a GitHub: serve la connessione.", "Coral");
+        }
+        catch (Exception e)
+        {
+            Store.Log("cerca aggiornamenti: " + e.Message);
+            Status("Controllo non riuscito: " + e.Message, "Coral");
+        }
+        finally { search.IsEnabled = true; }
+    }
+
+    void Status(string text, string color)
+    {
+        _updateStatus.Text = text;
+        _updateStatus.Foreground = Ui.Brush(color);
     }
 
     public override string? Apply()
