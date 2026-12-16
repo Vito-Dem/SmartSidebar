@@ -79,7 +79,7 @@ git push origin v0.4.0
 | Rete | velocità download / upload |
 | Servizi | porte o named pipe scelte nelle impostazioni |
 | Porte in ascolto | dev server locali, clic per aprirli |
-| Git radar | repository con modifiche nella cartella dei progetti |
+| Git radar | repository con modifiche nella cartella dei progetti; clic per aprirli in VS Code o nel tuo client Git (Fork, GitKraken, Sublime Merge, SourceTree, TortoiseGit, Git Extensions o un altro), tasto destro per scegliere |
 | Appunti | note salvate da sole |
 | Azioni rapide | programmi, cartelle, file e siti scelti nelle impostazioni |
 

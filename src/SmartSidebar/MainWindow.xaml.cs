@@ -171,6 +171,8 @@ public partial class MainWindow : Window
         var projects = DevSources.Projects(cfg.ProjectsRoot);
         items.AddRange(projects.Select(p => new PaletteItem($"apri {p.Name}", "progetto in VS Code", () => Ui.OpenProject(p.Path))));
         items.AddRange(projects.Select(p => new PaletteItem($"cartella {p.Name}", "Esplora file", () => Ui.Open(p.Path, "folder"))));
+        if (cfg.GitClient.IsSet)
+            items.AddRange(projects.Select(p => new PaletteItem($"git {p.Name}", "in " + cfg.GitClient.Name, () => Ui.OpenInGitClient(p.Path))));
         items.AddRange(cfg.Actions.Select(a => new PaletteItem(a.Label, "azione", () => Ui.Open(a.Target, a.Kind))));
         void Add(string title, string sub, Action run) => items.Add(new(title, sub, run));
         Add("musica play / pausa", "lettore attivo", () => _ = Music.PlayPause());

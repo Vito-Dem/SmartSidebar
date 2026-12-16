@@ -242,7 +242,12 @@ public class PortsPage : SettingsPage
 
 public class GitPage : SettingsPage
 {
-    readonly TextBox _root, _code;
+    static readonly string[] Clients = ["Nessuno", .. GitClients.Known.Select(k => k.Name), GitClients.Other];
+
+    readonly TextBox _root, _code, _clientPath = Input(""), _clientArgs = Input("");
+    readonly ComboBox _client, _click;
+    readonly StackPanel _clientFields = new();
+    readonly TextBlock _found;
 
     public GitPage(Config cfg) : base(cfg)
     {
@@ -250,11 +255,58 @@ public class GitPage : SettingsPage
         Add(Note("Vengono controllati i repository che stanno direttamente qui dentro. È la stessa cartella di Porte in ascolto e dei comandi veloci."));
         _code = Input(cfg.VsCode);
         Add(Label("Programma con cui aprire i progetti (VS Code)"), _code, Note("Se non c'è, il progetto si apre in Esplora file."));
+
+        var g = cfg.GitClient;
+        var index = !g.IsSet ? 0 : Array.IndexOf(Clients, g.Name) is > 0 and var i ? i : Clients.Length - 1;
+        _client = Combo(Clients, index);
+        _clientPath.Text = g.Path;
+        _clientArgs.Text = g.Args;
+        _click = Combo(["VS Code", "Il client Git"], g.OnClick ? 1 : 0);
+        _found = Note("");
+        _clientFields.Children.Add(Label("Dove si trova il programma"));
+        _clientFields.Children.Add(Columns([1, 0], _clientPath, Icon("\uE838", "Scegli il programma", Browse)));
+        _clientFields.Children.Add(_found);
+        _clientFields.Children.Add(Columns([1, 1], Field("Argomenti ({repo} = cartella del repository)", _clientArgs), Field("Un clic su un repository apre", _click)));
+        _clientFields.Children.Add(Note("Con il tasto destro su un repository puoi sempre scegliere tra client Git, VS Code e cartella. " +
+                                        "Nei comandi veloci: «git» e il nome del progetto."));
+        Add(Field("Client Git (Fork, GitKraken…)", _client), _clientFields);
+        _client.SelectionChanged += (_, _) => Pick(fill: true);
+        Pick(fill: false);
+    }
+
+    void Pick(bool fill)
+    {
+        var i = _client.SelectedIndex;
+        _clientFields.Visibility = i > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var known = i > 0 && i <= GitClients.Known.Length ? GitClients.Known[i - 1] : null;
+        if (fill)
+        {
+            _clientArgs.Text = known?.Args ?? GitClients.Repo;
+            _clientPath.Text = known != null ? GitClients.Find(known) : "";
+        }
+        _found.Text = known == null || _clientPath.Text.Length > 0 ? ""
+                    : $"Non trovo {known.Name} nei soliti posti: indica tu dov'è il programma.";
+    }
+
+    void Browse()
+    {
+        var d = new OpenFileDialog { Filter = "Programmi|*.exe" };
+        if (File.Exists(Config.Expand(_clientPath.Text))) d.InitialDirectory = Path.GetDirectoryName(Config.Expand(_clientPath.Text));
+        if (d.ShowDialog(Window.GetWindow(this)) == true) { _clientPath.Text = d.FileName; _found.Text = ""; }
     }
 
     public override string? Apply()
     {
         Cfg.VsCode = _code.Text.Trim();
+        if (_client.SelectedIndex == 0) Cfg.GitClient = new GitClientSettings();
+        else
+        {
+            var path = _clientPath.Text.Trim().Trim('"');
+            var args = _clientArgs.Text.Trim();
+            if (!File.Exists(Config.Expand(path))) return path.Length == 0 ? "Client Git: indica dove si trova il programma." : $"Client Git: «{path}» non esiste.";
+            if (!args.Contains("{repo}")) return "Client Git: negli argomenti serve {repo}, al posto della cartella del repository.";
+            Cfg.GitClient = new GitClientSettings { Name = Clients[_client.SelectedIndex], Path = path, Args = args, OnClick = _click.SelectedIndex == 1 };
+        }
         return PortsPage.ApplyRoot(Cfg, _root);
     }
 }

@@ -107,9 +107,28 @@ public class GitCard : ListCard
                  if (g.Changes > 0) caps.Children.Add(Pill($"{g.Changes} modific{(g.Changes == 1 ? "a" : "he")}", Ui.Brush("Butter")));
                  if (g.Ahead > 0) caps.Children.Add(Pill($"↑{g.Ahead}", Ui.Brush("Mint")));
                  if (g.Behind > 0) caps.Children.Add(Pill($"↓{g.Behind}", Ui.Brush("Rose")));
-                 return (UIElement)Row(TwoLines(g.Name, g.Branch), caps, () => Ui.OpenProject(g.Path));
+                 var row = Row(TwoLines(g.Name, g.Branch), caps, () => Ui.OpenRepo(g.Path));
+                 row.ContextMenu = Menu(g.Path);
+                 return (UIElement)row;
              }),
              empty);
+    }
+
+    // il clic apre quello scelto nelle impostazioni; qui ci sono tutti
+    static ContextMenu Menu(string path)
+    {
+        var m = new ContextMenu();
+        void Add(string label, Action act)
+        {
+            var i = new MenuItem { Header = label };
+            i.Click += (_, _) => act();
+            m.Items.Add(i);
+        }
+        var client = Config.Current.GitClient;
+        if (client.IsSet) Add($"Apri in {client.Name}", () => Ui.OpenInGitClient(path));
+        Add("Apri in VS Code", () => Ui.OpenProject(path));
+        Add("Apri la cartella", () => Ui.Open(path, "folder"));
+        return m;
     }
 }
 

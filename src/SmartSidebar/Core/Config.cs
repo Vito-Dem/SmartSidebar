@@ -92,6 +92,8 @@ public class Config
     public bool CheckUpdates { get; set; } = true;
     public string ProjectsRoot { get; set; } = @"%USERPROFILE%\Documents\GitHub";
     public string VsCode { get; set; } = @"%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe";
+    /// <summary>Fork, GitKraken o un altro programma per i repository, accanto a VS Code.</summary>
+    public GitClientSettings GitClient { get; set; } = new();
     public WeatherPlace? Weather { get; set; }
     public WaterSettings Water { get; set; } = new();
     public CalendarSettings Calendar { get; set; } = new();
