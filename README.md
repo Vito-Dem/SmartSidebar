@@ -3,6 +3,8 @@
 Barra laterale per Windows, in C# + WPF su .NET 10. Open source con [licenza MIT](LICENSE) ·
 [Code signing policy](CODE_SIGNING_POLICY.md)
 
+Da un'idea di [@agostinocolamussi](https://github.com/agostinocolamussi).
+
 ## Avvio
 
 ```powershell
