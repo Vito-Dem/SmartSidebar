@@ -30,6 +30,9 @@
                     <TextBlock x:Name="DateText" Foreground="{StaticResource Sub}"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                    <Button x:Name="UpdateDot" Style="{StaticResource Round}" Visibility="Collapsed" Click="Update_Click">
+                        <Ellipse Width="9" Height="9" Fill="{StaticResource Mint}"/>
+                    </Button>
                     <Button x:Name="PaletteButton" Style="{StaticResource Round}" Content="&#xE721;" Click="Palette_Click"/>
                     <Button Style="{StaticResource Round}" Content="&#xE713;" Click="Settings_Click" ToolTip="Impostazioni" Margin="0"/>
                 </StackPanel>

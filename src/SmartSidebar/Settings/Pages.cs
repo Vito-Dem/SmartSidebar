@@ -16,7 +16,7 @@ public class EmptyPage : SettingsPage
 public class GeneralPage : SettingsPage
 {
     readonly TextBox _name, _toast;
-    readonly CheckBox _auto;
+    readonly CheckBox _auto, _updates;
     readonly HotkeyBox _toggle, _palette;
 
     public GeneralPage(Config cfg) : base(cfg)
@@ -24,6 +24,7 @@ public class GeneralPage : SettingsPage
         _name = Input(cfg.UserName);
         _toast = Input(cfg.ToastSeconds.ToString());
         _auto = Check("Avvia SmartSidebar insieme a Windows", cfg.StartWithWindows);
+        _updates = Check("Avvisami quando c'è una nuova versione", cfg.CheckUpdates);
         _toggle = new HotkeyBox(Hotkey.Parse(cfg.ToggleKey));
         _palette = new HotkeyBox(Hotkey.Parse(cfg.PaletteKey));
         Add(Label("Come ti chiami? (per il saluto)"), _name, _auto,
@@ -31,6 +32,9 @@ public class GeneralPage : SettingsPage
             Note("Con 0 restano finché non li chiudi. Se ci passi sopra col mouse aspettano."),
             Columns([1, 1], Field("Scorciatoia: mostra o nascondi la barra", _toggle), Field("Scorciatoia: comandi veloci", _palette)),
             Note("Clicca sul campo e premi la nuova combinazione, con Ctrl, Alt o Win (oppure un tasto F1-F24). Canc la toglie."),
+            _updates,
+            Note($"Questa è la versione {Updater.Current}. Quando ne esce una nuova compare un pallino verde in alto nella barra: " +
+                 "cliccalo per aggiornare. Senza il tuo clic non si installa niente."),
             Label("I tuoi dati stanno in " + Store.Dir),
             Chip("Apri la cartella dei dati", "Field", () => Ui.Open(Store.Dir, "folder")));
     }
@@ -48,6 +52,7 @@ public class GeneralPage : SettingsPage
         Cfg.PaletteKey = _palette.Value?.ToString() ?? "";
         Cfg.UserName = _name.Text.Trim();
         Cfg.StartWithWindows = _auto.IsChecked == true;
+        Cfg.CheckUpdates = _updates.IsChecked == true;
         return null;
     }
 }

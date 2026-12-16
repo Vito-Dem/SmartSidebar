@@ -23,6 +23,25 @@ powershell -ExecutionPolicy Bypass -File installa.ps1
 Compila e copia tutto in `%LOCALAPPDATA%\Programs\SmartSidebar`, con un collegamento nel menu Start. Serve il runtime
 desktop di .NET 10. Rilancialo per aggiornare. L'avvio con Windows si attiva da Impostazioni > Generale.
 
+### Aggiornamenti
+
+Ogni 6 ore la barra guarda le [release su GitHub](https://github.com/Vito-Dem/SmartSidebar/releases): se ce n'è una più
+nuova compare un pallino verde in alto. Cliccandolo arriva un avviso con «Aggiorna»: la barra scarica
+`SmartSidebar-win-x64.zip`, ne controlla l'impronta SHA-256 pubblicata da GitHub, si chiude, copia i file nuovi e riparte.
+Senza quel clic non si installa niente; il controllo si spegne da Impostazioni > Generale. Avviata con `dotnet run` non si
+aggiorna.
+
+Per pubblicare una versione: alza `<Version>` in `src/SmartSidebar/SmartSidebar.csproj` e manda il tag corrispondente.
+GitHub Actions (`.github/workflows/release.yml`) esegue i test, compila e crea la release con lo zip.
+
+```powershell
+git tag v0.4.0
+```
+
+```powershell
+git push origin v0.4.0
+```
+
 ## Uso
 
 - Si aggancia al bordo sinistro dello schermo principale: le finestre massimizzate non la coprono.

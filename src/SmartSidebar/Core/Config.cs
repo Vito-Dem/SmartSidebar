@@ -88,6 +88,8 @@ public class Config
     public string PaletteKey { get; set; } = "Ctrl+Alt+J";
     /// <summary>Dopo quanti secondi spariscono gli avvisi; 0 = restano finche' non li chiudi.</summary>
     public int ToastSeconds { get; set; } = 6;
+    /// <summary>Cerca le nuove versioni nelle release di GitHub.</summary>
+    public bool CheckUpdates { get; set; } = true;
     public string ProjectsRoot { get; set; } = @"%USERPROFILE%\Documents\GitHub";
     public string VsCode { get; set; } = @"%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe";
     public WeatherPlace? Weather { get; set; }

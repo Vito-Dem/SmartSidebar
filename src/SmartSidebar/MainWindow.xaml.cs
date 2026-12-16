@@ -1,4 +1,5 @@
-﻿using System.Runtime.InteropServices;
+﻿using System.Net.Http;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -26,6 +27,8 @@ public partial class MainWindow : Window
     bool _docked, _shown;
     PaletteWindow? _palette;
     SettingsWindow? _settings;
+    Release? _update;
+    bool _updating;
 
     public MainWindow()
     {
@@ -40,6 +43,10 @@ public partial class MainWindow : Window
         timer.Start();
         UpdateClock();
         BuildCards();
+        // la prima volta poco dopo l'avvio, senza rallentarlo; poi ogni 6 ore
+        var updates = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        updates.Tick += (_, _) => { updates.Interval = TimeSpan.FromHours(6); CheckUpdate(); };
+        updates.Start();
         // le caselle di testo col cursore chiedono di restare visibili a ogni aggiornamento e riportano
         // lo scroll su di se': lo scroll lo decide solo chi usa la rotellina
         CardHost.RequestBringIntoView += (_, e) => e.Handled = true;
@@ -114,6 +121,45 @@ public partial class MainWindow : Window
         Mail.Reset();
         BuildCards();
         UpdateClock();
+        CheckUpdate();
+    }
+
+    // ---- aggiornamenti
+
+    async void CheckUpdate()
+    {
+        if (_updating) return;
+        if (!Config.Current.CheckUpdates || !Updater.CanUpdate) { ShowUpdate(null); return; }
+        try { ShowUpdate(await Updater.Check()); }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }  // senza rete: si riprova al prossimo giro
+        catch (Exception e) { Store.Log("controllo aggiornamenti: " + e.Message); }
+    }
+
+    void ShowUpdate(Release? r)
+    {
+        _update = Config.Current.CheckUpdates ? r : null;
+        UpdateDot.Visibility = _update != null ? Visibility.Visible : Visibility.Collapsed;
+        UpdateDot.ToolTip = _update != null ? $"C'è SmartSidebar {_update.Version}: clic per aggiornare" : null;
+    }
+
+    void Update_Click(object sender, RoutedEventArgs e)
+    {
+        if (_update is not { } r || _updating) return;
+        Toast.Show("aggiornamento", $"SmartSidebar {r.Version}", $"Ora hai la {Updater.Current}. Aggiornando la barra si chiude e riparte da sola.",
+                   "Mint", ("Aggiorna", () => Install(r)), ("Più tardi", () => { }));
+    }
+
+    async void Install(Release r)
+    {
+        _updating = true;
+        UpdateDot.IsEnabled = false;
+        UpdateDot.ToolTip = "Scarico l'aggiornamento…";
+        var error = await Updater.Prepare(r);
+        if (error == null) { Exit(); return; }
+        _updating = false;
+        UpdateDot.IsEnabled = true;
+        ShowUpdate(r);
+        Toast.Show("aggiornamento", "Aggiornamento non riuscito", error, "Coral");
     }
 
     // ---- comandi veloci
