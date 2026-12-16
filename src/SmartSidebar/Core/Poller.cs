@@ -74,6 +74,19 @@ public static class Ui
         Open(path, "folder");
     }
 
+    /// <summary>Il repository nel client Git scelto nelle impostazioni; se non c'e', come <see cref="OpenProject"/>.</summary>
+    public static void OpenInGitClient(string path)
+    {
+        if (!GitClients.Open(Config.Current.GitClient, path)) OpenProject(path);
+    }
+
+    /// <summary>Clic su un repository: VS Code o il client Git, come scelto nelle impostazioni.</summary>
+    public static void OpenRepo(string path)
+    {
+        if (Config.Current.GitClient.OnClick) OpenInGitClient(path);
+        else OpenProject(path);
+    }
+
     public static string Ago(DateTime when)
     {
         var mins = (int)(DateTime.Now - when).TotalMinutes;
