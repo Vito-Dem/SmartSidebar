@@ -78,7 +78,7 @@ public class ClaudeTests
         Assert.Equal(0, At(0, old).Alerts);
         Assert.Equal(0, At(60, old).Alerts);
         Assert.False(ClaudeWatch.NeedsAnswer([old], false, T0));
-        Assert.Single(Smart.Current([old], T0));
+        Assert.Single(Smart.Current([old], T0, TimeSpan.Zero));  // chi aspetta resta, qualunque durata si scelga
     }
 
     [Fact]

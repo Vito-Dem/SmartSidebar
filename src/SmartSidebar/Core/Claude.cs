@@ -15,6 +15,8 @@ public class ClaudeSettings
     public bool Sound { get; set; } = true;
     /// <summary>Anima la card finche' Claude aspetta una risposta.</summary>
     public bool Animate { get; set; } = true;
+    /// <summary>Per quanto le sessioni in cui Claude ha finito restano nella card (minuti).</summary>
+    public int DoneMinutes { get; set; } = 60;
 }
 
 /// <summary>Working: sta lavorando. Waiting: fermo su una domanda o un permesso. Done: ha finito, tocca a te.</summary>

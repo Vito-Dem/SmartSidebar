@@ -14,7 +14,8 @@ public class ClaudeCard : ListCard
 
     void Render(List<ClaudeSession> list, bool appInFront)
     {
-        var current = Smart.Current(list, DateTime.Now);
+        var cfg = Config.Current.Claude;
+        var current = Smart.Current(list, DateTime.Now, TimeSpan.FromMinutes(Math.Max(0, cfg.DoneMinutes)));
         Useful = current.Count > 0;
         var waiting = list.Count(s => s.State == ClaudeState.Waiting);
         Extra = waiting == 1 ? "1 ti aspetta" : waiting > 1 ? $"{waiting} ti aspettano" : "";
@@ -23,7 +24,6 @@ public class ClaudeCard : ListCard
 
         var (alert, clear) = Watch.Update(list, appInFront, DateTime.Now);
         foreach (var id in clear) Toast.Dismiss(ToastKey + id);
-        var cfg = Config.Current.Claude;
         // con la barra nascosta o dietro un programma a schermo intero non si vede: niente animazione a vuoto
         Attention(cfg.Animate && IsVisible && Application.Current.MainWindow is { Topmost: true } && ClaudeWatch.NeedsAnswer(list, appInFront, DateTime.Now));
         foreach (var s in alert.Where(s => s.State == ClaudeState.Waiting ? cfg.AlertWaiting : cfg.AlertDone))

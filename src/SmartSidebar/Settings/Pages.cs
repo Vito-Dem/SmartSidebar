@@ -176,6 +176,7 @@ public class WaterPage : SettingsPage
 public class ClaudePage : SettingsPage
 {
     readonly CheckBox _waiting, _done, _sound, _animate;
+    readonly TextBox _doneMinutes;
 
     public ClaudePage(Config cfg) : base(cfg)
     {
@@ -183,7 +184,11 @@ public class ClaudePage : SettingsPage
         _done = Check("Avvisami quando finisce un lavoro", cfg.Claude.AlertDone);
         _sound = Check("Con un suono", cfg.Claude.Sound);
         _animate = Check("Anima la card finché aspetta una mia risposta (al massimo per un'ora)", cfg.Claude.Animate);
+        _doneMinutes = Input(cfg.Claude.DoneMinutes.ToString());
         Add(_waiting, _done, _sound, _animate,
+            Field("Quando Claude ha finito, la sessione resta nella card per (minuti)", _doneMinutes),
+            Note("0 = sparisce appena Claude finisce. Chiudendo la sessione sparisce subito. Con «Quando mostrarla: Sempre» o «Mostra tutte " +
+                 "le card» si vedono comunque tutte quelle aperte."),
             Note("Vede le sessioni di Claude Code aperte su questo PC: scheda Code dell'app, terminale ed editor. " +
                  "Non vede le chat normali né le sessioni nel cloud. Mentre hai l'app di Claude in primo piano gli avvisi " +
                  "aspettano. Se togli la card dalla barra («Mostra nella barra») non arrivano."));
@@ -191,7 +196,12 @@ public class ClaudePage : SettingsPage
 
     public override string? Apply()
     {
-        Cfg.Claude = new ClaudeSettings { AlertWaiting = _waiting.IsChecked == true, AlertDone = _done.IsChecked == true, Sound = _sound.IsChecked == true, Animate = _animate.IsChecked == true };
+        if (!Number(_doneMinutes, 0, 1440, out var doneMinutes)) return "Sessioni finite: da 0 a 1440 minuti (un giorno).";
+        Cfg.Claude = new ClaudeSettings
+        {
+            AlertWaiting = _waiting.IsChecked == true, AlertDone = _done.IsChecked == true, Sound = _sound.IsChecked == true,
+            Animate = _animate.IsChecked == true, DoneMinutes = doneMinutes,
+        };
         return null;
     }
 }
