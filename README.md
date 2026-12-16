@@ -1,6 +1,7 @@
 # SmartSidebar
 
-Barra laterale per Windows, in C# + WPF su .NET 10.
+Barra laterale per Windows, in C# + WPF su .NET 10. Open source con [licenza MIT](LICENSE) ·
+[Code signing policy](CODE_SIGNING_POLICY.md)
 
 ## Avvio
 
@@ -131,3 +132,9 @@ La variabile d'ambiente `SMARTSIDEBAR_DATA` sposta tutto in un'altra cartella (c
 - `src/SmartSidebar/Settings/` - la finestra delle impostazioni e le sue pagine
 - `MainWindow` - barra, scorciatoie, animazione; `PaletteWindow`, `Toast`
 - `tests/` - test automatici
+
+## Licenza e firma
+
+[MIT](LICENSE). Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org): cosa viene firmato, da chi e quali connessioni fa il programma sono nella
+[Code signing policy](CODE_SIGNING_POLICY.md).
