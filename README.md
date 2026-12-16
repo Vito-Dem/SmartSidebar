@@ -31,6 +31,8 @@ desktop di .NET 10. Rilancialo per aggiornare. L'avvio con Windows si attiva da 
 - Ingranaggio in alto: Impostazioni, una voce per ogni funzione (cosa mostra, dove sta nella barra, le sue opzioni).
   Passando col mouse su una card compare un ingranaggio che apre direttamente le sue.
 - Con un video o un gioco a schermo intero la barra si fa da parte.
+- Gli avvisi spariscono da soli dopo 6 secondi, ma non mentre ci stai sopra col mouse. La durata si cambia da
+  Impostazioni > Generale (0 = restano finché non li chiudi).
 
 ## Card
 

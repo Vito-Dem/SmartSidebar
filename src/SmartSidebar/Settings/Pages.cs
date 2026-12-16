@@ -15,17 +15,20 @@ public class EmptyPage : SettingsPage
 
 public class GeneralPage : SettingsPage
 {
-    readonly TextBox _name;
+    readonly TextBox _name, _toast;
     readonly CheckBox _auto;
     readonly HotkeyBox _toggle, _palette;
 
     public GeneralPage(Config cfg) : base(cfg)
     {
         _name = Input(cfg.UserName);
+        _toast = Input(cfg.ToastSeconds.ToString());
         _auto = Check("Avvia SmartSidebar insieme a Windows", cfg.StartWithWindows);
         _toggle = new HotkeyBox(Hotkey.Parse(cfg.ToggleKey));
         _palette = new HotkeyBox(Hotkey.Parse(cfg.PaletteKey));
         Add(Label("Come ti chiami? (per il saluto)"), _name, _auto,
+            Field("Gli avvisi spariscono dopo (secondi)", _toast),
+            Note("Con 0 restano finché non li chiudi. Se ci passi sopra col mouse aspettano."),
             Columns([1, 1], Field("Scorciatoia: mostra o nascondi la barra", _toggle), Field("Scorciatoia: comandi veloci", _palette)),
             Note("Clicca sul campo e premi la nuova combinazione, con Ctrl, Alt o Win (oppure un tasto F1-F24). Canc la toglie."),
             Label("I tuoi dati stanno in " + Store.Dir),
@@ -39,6 +42,8 @@ public class GeneralPage : SettingsPage
             // quelle gia' in uso dalla barra non si ricontrollano
             if (h != null && h.ToString() != Config.Current.ToggleKey && h.ToString() != Config.Current.PaletteKey && !h.IsFree())
                 return $"{h} è già usata da Windows o da un altro programma: scegline un'altra.";
+        if (!Number(_toast, 0, 600, out var seconds)) return "Avvisi: da 0 a 600 secondi.";
+        Cfg.ToastSeconds = seconds;
         Cfg.ToggleKey = _toggle.Value?.ToString() ?? "";
         Cfg.PaletteKey = _palette.Value?.ToString() ?? "";
         Cfg.UserName = _name.Text.Trim();

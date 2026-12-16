@@ -86,6 +86,8 @@ public class Config
     /// <summary>Scorciatoie in tutto Windows; vuote = disattivate.</summary>
     public string ToggleKey { get; set; } = "Ctrl+Alt+S";
     public string PaletteKey { get; set; } = "Ctrl+Alt+J";
+    /// <summary>Dopo quanti secondi spariscono gli avvisi; 0 = restano finche' non li chiudi.</summary>
+    public int ToastSeconds { get; set; } = 6;
     public string ProjectsRoot { get; set; } = @"%USERPROFILE%\Documents\GitHub";
     public string VsCode { get; set; } = @"%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe";
     public WeatherPlace? Weather { get; set; }

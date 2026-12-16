@@ -1,19 +1,22 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
 using SmartSidebar.Core;
 
 namespace SmartSidebar;
 
 /// <summary>
-/// Piccoli avvisi accanto alla barra, impilati dal basso: restano finche' non li chiudi. Quelli che non
-/// entrano nello schermo aspettano il loro turno. Un avviso con la stessa chiave prende il posto del precedente.
+/// Piccoli avvisi accanto alla barra, impilati dal basso: spariscono da soli dopo i secondi scelti nelle impostazioni,
+/// ma non mentre ci stai sopra col mouse. Quelli che non entrano nello schermo aspettano il loro turno. Un avviso con
+/// la stessa chiave prende il posto del precedente.
 /// </summary>
 public class Toast : Window
 {
     const double Gap = 10;
     static readonly List<Toast> Open = [];
     static readonly List<Toast> Waiting = [];
+    static readonly HashSet<string> Expired = [];
 
     readonly string _key;
 
@@ -58,13 +61,26 @@ public class Toast : Window
             Background = Ui.Brush("CardBg"), BorderBrush = accent, BorderThickness = new Thickness(2),
             CornerRadius = new CornerRadius(16), Padding = new Thickness(14, 10, 10, 12), Child = body,
         };
-        Closed += (_, _) => { if (Open.Remove(this)) Arrange(); };
+        var timer = new DispatcherTimer();
+        timer.Tick += (_, _) => { Expired.Add(_key); Close(); };
+        void Countdown()
+        {
+            // il mouse puo' "uscire" anche da un avviso appena chiuso
+            if (!Open.Contains(this) || Config.Current.ToastSeconds is not (> 0 and var seconds)) return;
+            timer.Interval = TimeSpan.FromSeconds(seconds);
+            timer.Start();
+        }
+        // il tempo parte da quando si vede, non da quando si mette in coda
+        Loaded += (_, _) => { if (!IsMouseOver) Countdown(); };
+        MouseEnter += (_, _) => timer.Stop();
+        MouseLeave += (_, _) => Countdown();
+        Closed += (_, _) => { timer.Stop(); if (Open.Remove(this)) Arrange(); };
     }
 
     static T Res<T>(string key) => (T)Application.Current.Resources[key];
 
-    /// <summary>Chiavi degli avvisi a schermo o in attesa.</summary>
-    public static IEnumerable<string> Keys => Open.Concat(Waiting).Select(t => t._key).ToList();
+    /// <summary>Chiavi degli avvisi a schermo, in attesa o spariti da soli senza che nessuno se ne occupasse.</summary>
+    public static IEnumerable<string> Keys => Open.Concat(Waiting).Select(t => t._key).Union(Expired).ToList();
 
     public static void Show(string key, string title, string text, string color, params (string Label, Action Act)[] buttons)
     {
@@ -76,6 +92,7 @@ public class Toast : Window
     /// <summary>Toglie l'avviso: la cosa e' gia' stata fatta da un'altra parte.</summary>
     public static void Dismiss(string key)
     {
+        Expired.Remove(key);
         Waiting.RemoveAll(t => t._key == key);
         foreach (var t in Open.Where(t => t._key == key).ToList()) t.Close();
     }
