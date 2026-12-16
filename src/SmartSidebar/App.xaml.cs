@@ -10,17 +10,20 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        if (e.Args.Contains("--selftest"))
-        {
-            try { Todos.SelfCheck(); Shutdown(0); }
-            catch (Exception ex) { Store.Log(ex.Message); Shutdown(1); }
-            return;
-        }
-        // una sola barra alla volta: due AppBar si ruberebbero lo spazio a vicenda
-        _single = new Mutex(true, "SmartSidebar.SingleInstance", out var first);
+        // una sola barra alla volta: due AppBar si ruberebbero lo spazio a vicenda (una di prova, con altri dati, puo' stare accanto)
+        var test = Environment.GetEnvironmentVariable("SMARTSIDEBAR_DATA") is { Length: > 0 };
+        _single = new Mutex(true, "SmartSidebar.SingleInstance" + (test ? ".Prova" : ""), out var first);
         if (!first) { Shutdown(); return; }
+        Store.Delete("posta.json");  // mittenti e oggetti salvati in chiaro dalle versioni che leggevano Outlook
         DispatcherUnhandledException += (_, ev) => { Store.Log("errore: " + ev.Exception); ev.Handled = true; };
-        new MainWindow().Show();
+        // se la barra non parte, meglio dirlo e uscire che restare un processo invisibile che blocca i prossimi avvii
+        try { new MainWindow().Show(); }
+        catch (Exception ex)
+        {
+            Store.Log("avvio: " + ex);
+            MessageBox.Show($"SmartSidebar non riesce a partire:\n{ex.Message}\n\nDettagli in {Store.PathOf("smartsidebar.log")}", "SmartSidebar");
+            Shutdown(1);
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)

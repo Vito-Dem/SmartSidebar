@@ -1,4 +1,5 @@
-﻿using System.Runtime.InteropServices;
+﻿using System.Net.Http;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -6,23 +7,28 @@ using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using SmartSidebar.Cards;
 using SmartSidebar.Core;
+using SmartSidebar.Settings;
 
 namespace SmartSidebar;
 
 /// <summary>Barra agganciata al bordo sinistro (AppBar di Windows): le altre finestre non la coprono.</summary>
 public partial class MainWindow : Window
 {
-    const int HotkeyToggle = 1, HotkeyPalette = 2, WM_HOTKEY = 0x0312, ABE_LEFT = 0, ABN_POSCHANGED = 1;
-    const uint MOD_ALT = 0x1, MOD_CONTROL = 0x2, MOD_NOREPEAT = 0x4000;
+    const int HotkeyToggle = 1, HotkeyPalette = 2, WM_HOTKEY = 0x0312, ABE_LEFT = 0, ABN_POSCHANGED = 1, ABN_FULLSCREENAPP = 2;
     const uint ABM_NEW = 0, ABM_REMOVE = 1, ABM_QUERYPOS = 2, ABM_SETPOS = 3;
-    const uint SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
+    const uint SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10, SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2;
+    static readonly IntPtr HWND_BOTTOM = 1;
     const int SM_CYSCREEN = 1;
 
     readonly int _appBarMsg = RegisterWindowMessage("SmartSidebar.AppBar");
+    readonly int _taskbarCreated = RegisterWindowMessage("TaskbarCreated");
     readonly List<CardBase> _cards = [];
     IntPtr _hwnd;
     bool _docked, _shown;
     PaletteWindow? _palette;
+    SettingsWindow? _settings;
+    Release? _update;
+    bool _updating;
 
     public MainWindow()
     {
@@ -30,13 +36,17 @@ public partial class MainWindow : Window
         ContentRendered += (_, _) =>
         {
             Animate(true);
-            if (Config.Current.FirstRun) Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(OpenSettings));
+            if (Config.Current.FirstRun) Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => OpenSettings());
         };
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         timer.Tick += (_, _) => UpdateClock();
         timer.Start();
         UpdateClock();
         BuildCards();
+        // la prima volta poco dopo l'avvio, senza rallentarlo; poi ogni 6 ore
+        var updates = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        updates.Tick += (_, _) => { updates.Interval = TimeSpan.FromHours(6); CheckUpdate(); };
+        updates.Start();
         // le caselle di testo col cursore chiedono di restare visibili a ogni aggiornamento e riportano
         // lo scroll su di se': lo scroll lo decide solo chi usa la rotellina
         CardHost.RequestBringIntoView += (_, e) => e.Handled = true;
@@ -63,6 +73,7 @@ public partial class MainWindow : Window
         "schermo" => new ScreenCard(),
         "musica" => new MusicCard(),
         "posta" => new MailCard(),
+        "claude" => new ClaudeCard(),
         "focus" => new FocusCard(),
         "pc" => new PcCard(),
         "rete" => new NetCard(),
@@ -83,18 +94,72 @@ public partial class MainWindow : Window
         {
             if (Create(s.Id) is not { } card) continue;
             _cards.Add(card);
-            CardHost.Children.Add(card.Wrap(Config.AllCards.First(a => a.Id == s.Id)));
+            CardHost.Children.Add(card.Wrap(Config.AllCards.First(a => a.Id == s.Id), s.OnlyWhenUseful));
         }
     }
 
     T? Card<T>() where T : CardBase => _cards.OfType<T>().FirstOrDefault();
 
-    void OpenSettings()
+    public void OpenSettings(string page = "generale")
     {
-        var w = new SettingsWindow { Owner = this };
-        if (w.ShowDialog() != true) return;
+        // dai comandi veloci si puo' chiedere anche quando e' gia' aperta
+        if (_settings != null) { _settings.Activate(); _settings.Select(page); return; }
+        // sospese: cosi' si possono ripremere nelle impostazioni per sceglierle di nuovo
+        UnregisterHotkeys();
+        var saved = false;
+        try
+        {
+            _settings = new SettingsWindow(page) { Owner = this };
+            saved = _settings.ShowDialog() == true;
+        }
+        finally
+        {
+            _settings = null;
+            RegisterHotkeys();
+        }
+        if (!saved) return;
+        Mail.Reset();
         BuildCards();
         UpdateClock();
+        CheckUpdate();
+    }
+
+    // ---- aggiornamenti
+
+    async void CheckUpdate()
+    {
+        if (_updating) return;
+        if (!Config.Current.CheckUpdates || !Updater.CanUpdate) { ShowUpdate(null); return; }
+        try { ShowUpdate(await Updater.Check()); }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }  // senza rete: si riprova al prossimo giro
+        catch (Exception e) { Store.Log("controllo aggiornamenti: " + e.Message); }
+    }
+
+    void ShowUpdate(Release? r)
+    {
+        _update = Config.Current.CheckUpdates ? r : null;
+        UpdateDot.Visibility = _update != null ? Visibility.Visible : Visibility.Collapsed;
+        UpdateDot.ToolTip = _update != null ? $"C'è SmartSidebar {_update.Version}: clic per aggiornare" : null;
+    }
+
+    void Update_Click(object sender, RoutedEventArgs e)
+    {
+        if (_update is not { } r || _updating) return;
+        Toast.Show("aggiornamento", $"SmartSidebar {r.Version}", $"Ora hai la {Updater.Current}. Aggiornando la barra si chiude e riparte da sola.",
+                   "Mint", ("Aggiorna", () => Install(r)), ("Più tardi", () => { }));
+    }
+
+    async void Install(Release r)
+    {
+        _updating = true;
+        UpdateDot.IsEnabled = false;
+        UpdateDot.ToolTip = "Scarico l'aggiornamento…";
+        var error = await Updater.Prepare(r);
+        if (error == null) { Exit(); return; }
+        _updating = false;
+        UpdateDot.IsEnabled = true;
+        ShowUpdate(r);
+        Toast.Show("aggiornamento", "Aggiornamento non riuscito", error, "Coral");
     }
 
     // ---- comandi veloci
@@ -111,9 +176,9 @@ public partial class MainWindow : Window
         Add("musica play / pausa", "lettore attivo", () => _ = Music.PlayPause());
         Add("musica brano successivo", "lettore attivo", () => _ = Music.Next());
         Add("musica brano precedente", "lettore attivo", () => _ = Music.Previous());
-        Add("posta", "apri Outlook", Mail.OpenOutlook);
+        items.AddRange(cfg.Mail.Accounts.Where(a => Mail.IsWebUrl(a.WebUrl)).Select(a => new PaletteItem($"posta {a.Label()}", "apri nel browser", () => Mail.OpenWeb(a))));
         Add("scrivi mail", "nuovo messaggio", () => Ui.Open("mailto:"));
-        Add("focus avvia / ferma", "timer di 25 minuti", () => Card<FocusCard>()?.Toggle());
+        Add("focus avvia / ferma", $"timer di {cfg.Focus.WorkMin} minuti", () => Card<FocusCard>()?.Toggle());
         Add("acqua sorso bevuto", "segna un sorso dalla bottiglia", () => Card<WaterCard>()?.Drink());
         Add("da fare", "scrivi una cosa da fare", () => { Activate(); Card<TodoCard>()?.FocusInput(); });
         Add("volume su", "+10%", () => Card<ScreenCard>()?.VolumeStep(10));
@@ -124,8 +189,10 @@ public partial class MainWindow : Window
         Add("luce calda", "accendi / spegni per la sera", () => Card<ScreenCard>()?.ToggleWarm());
         Add("appunti", "apri " + NotesCard.File, () => Ui.Open(Store.PathOf(NotesCard.File), "file"));
         Add("aggiorna", "rileggi tutti i dati", Poller.Refresh);
-        Add("nascondi", "Ctrl+Alt+S", Toggle);
-        Add("personalizza", "nome, card, meteo, acqua", OpenSettings);
+        Add(CardBase.ShowAll ? "mostra solo le card che servono" : "mostra tutte le card", "anche quelle senza niente da dire", ToggleAll);
+        Add("nascondi", cfg.ToggleKey, Toggle);
+        Add("impostazioni", "generali", () => OpenSettings());
+        items.AddRange(Config.AllCards.Select(c => new PaletteItem($"impostazioni {c.Title.ToLower()}", "", () => OpenSettings(c.Id))));
         Add("esci", "chiudi SmartSidebar", Exit);
         return items;
     }
@@ -141,6 +208,15 @@ public partial class MainWindow : Window
     void Palette_Click(object sender, RoutedEventArgs e) => OpenPalette();
     void Refresh_Click(object sender, RoutedEventArgs e) => Poller.Refresh();
     void Settings_Click(object sender, RoutedEventArgs e) => OpenSettings();
+    void All_Click(object sender, RoutedEventArgs e) => ToggleAll();
+
+    void ToggleAll()
+    {
+        AllItem.IsChecked = CardBase.ShowAll = !CardBase.ShowAll;
+        foreach (var c in _cards) c.UpdateVisibility();
+        Poller.Refresh();
+    }
+
     void Hide_Click(object sender, RoutedEventArgs e) => Toggle();
     void Exit_Click(object sender, RoutedEventArgs e) => Exit();
 
@@ -153,11 +229,10 @@ public partial class MainWindow : Window
         base.OnSourceInitialized(e);
         _hwnd = new WindowInteropHelper(this).Handle;
         HwndSource.FromHwnd(_hwnd).AddHook(WndProc);
-        var busy = new List<string>();
-        if (!RegisterHotKey(_hwnd, HotkeyToggle, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'S')) busy.Add("Ctrl+Alt+S");
-        if (!RegisterHotKey(_hwnd, HotkeyPalette, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'J')) busy.Add("Ctrl+Alt+J");
+        var busy = RegisterHotkeys();
         if (busy.Count > 0)
-            MessageBox.Show($"{string.Join(" e ", busy)} già usate da un altro programma.\nTasto destro sulla barra per gli stessi comandi.", "SmartSidebar");
+            MessageBox.Show($"Scorciatoie già usate da un altro programma: {string.Join(", ", busy)}.\n" +
+                            "Puoi cambiarle da Impostazioni > Generale (tasto destro sulla barra).", "SmartSidebar");
         Dock();
     }
 
@@ -166,9 +241,27 @@ public partial class MainWindow : Window
         foreach (var c in _cards) c.Shutdown();
         if (Display.Warm > 0) Display.SetWarm(0);  // non lasciare lo schermo arancione dopo la chiusura
         Undock();
-        UnregisterHotKey(_hwnd, HotkeyToggle);
-        UnregisterHotKey(_hwnd, HotkeyPalette);
+        UnregisterHotkeys();
         base.OnClosed(e);
+    }
+
+    /// <summary>Attiva le scorciatoie scelte; torna quelle gia' occupate da altri programmi.</summary>
+    List<string> RegisterHotkeys()
+    {
+        var cfg = Config.Current;
+        PaletteMenu.InputGestureText = cfg.PaletteKey;
+        HideItem.InputGestureText = cfg.ToggleKey;
+        PaletteButton.ToolTip = cfg.PaletteKey.Length > 0 ? $"Comandi veloci ({cfg.PaletteKey})" : "Comandi veloci";
+        var busy = new List<string>();
+        foreach (var (id, text) in new[] { (HotkeyToggle, cfg.ToggleKey), (HotkeyPalette, cfg.PaletteKey) })
+            if (Hotkey.Parse(text) is { } h && !h.Register(_hwnd, id)) busy.Add(text);
+        return busy;
+    }
+
+    void UnregisterHotkeys()
+    {
+        Hotkey.Unregister(_hwnd, HotkeyToggle);
+        Hotkey.Unregister(_hwnd, HotkeyPalette);
     }
 
     void Dock()
@@ -205,6 +298,13 @@ public partial class MainWindow : Window
                      SWP_NOZORDER | SWP_NOACTIVATE);
     }
 
+    // Video o gioco a schermo intero: la barra si fa da parte e torna quando finisce.
+    void FullScreen(bool on)
+    {
+        Topmost = !on;
+        if (on) SetWindowPos(_hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+
     void Toggle()
     {
         if (_shown) Animate(false, () => { Undock(); Hide(); });
@@ -228,6 +328,8 @@ public partial class MainWindow : Window
         if (msg == WM_HOTKEY && wParam == HotkeyToggle) { Toggle(); handled = true; }
         else if (msg == WM_HOTKEY && wParam == HotkeyPalette) { OpenPalette(); handled = true; }
         else if (msg == _appBarMsg && wParam == ABN_POSCHANGED && _docked) Reposition();
+        else if (msg == _appBarMsg && wParam == ABN_FULLSCREENAPP) FullScreen(lParam != 0);
+        else if (msg == _taskbarCreated && _docked) { _docked = false; Dock(); }  // Esplora risorse riavviato: ha scordato le barre
         return IntPtr.Zero;
     }
 
@@ -241,8 +343,6 @@ public partial class MainWindow : Window
 
     [DllImport("shell32.dll")] static extern IntPtr SHAppBarMessage(uint msg, ref APPBARDATA data);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int RegisterWindowMessage(string name);
-    [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr hWnd, int id, uint mods, uint vk);
-    [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr hWnd, int id);
     [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
 }

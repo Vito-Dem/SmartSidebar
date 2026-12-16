@@ -8,7 +8,7 @@ namespace SmartSidebar;
 
 public record PaletteItem(string Title, string Sub, Action Run);
 
-/// <summary>Comandi veloci (Ctrl+Alt+J): scrivi qualche lettera, frecce per scegliere, Invio per eseguire.</summary>
+/// <summary>Comandi veloci: scrivi qualche lettera, frecce per scegliere, Invio per eseguire.</summary>
 public class PaletteWindow : Window
 {
     readonly List<PaletteItem> _items;

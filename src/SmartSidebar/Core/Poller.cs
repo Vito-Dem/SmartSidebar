@@ -23,12 +23,18 @@ public static class Poller
     {
         var timer = new DispatcherTimer { Interval = interval };
         var busy = false;
+        var lastError = "";
         async void Tick()
         {
             if (busy) return;
             busy = true;
-            try { render(await Task.Run(fetch)); }
-            catch (Exception e) { Store.Log($"{owner.GetType().Name}: {e.Message}"); }
+            try { render(await Task.Run(fetch)); lastError = ""; }
+            catch (Exception e)
+            {
+                // lo stesso errore a ogni giro (es. nessuna uscita audio) si scrive una volta sola
+                if (e.Message != lastError) Store.Log($"{owner.GetType().Name}: {e.Message}");
+                lastError = e.Message;
+            }
             finally { busy = false; }
         }
         timer.Tick += (_, _) => Tick();
@@ -50,6 +56,13 @@ public static class Ui
             Process.Start(new ProcessStartInfo(t) { UseShellExecute = kind != "process" });
         }
         catch (Exception e) { Store.Log($"apri {target}: {e.Message}"); }
+    }
+
+    /// <summary>Come Open, ma senza espandere %...%: negli indirizzi e' una codifica, non una variabile.</summary>
+    public static void OpenUrl(string url)
+    {
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (Exception e) { Store.Log($"apri indirizzo: {e.Message}"); }
     }
 
     public static void OpenProject(string path)

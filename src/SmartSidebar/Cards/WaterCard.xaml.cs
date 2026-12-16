@@ -8,8 +8,9 @@ namespace SmartSidebar.Cards;
 public partial class WaterCard : CardBase
 {
     static readonly DateTime Started = DateTime.Now;  // inizio della giornata di lavoro: avvio della barra
-    DateTime? _snoozeUntil;
-    bool _reminded;
+    // statici: cambiare le impostazioni ricrea la card, ma non deve ripetere l'avviso
+    static DateTime? _snoozeUntil;
+    static DateTime? _remindedFor;  // il sorso gia' ricordato: quello dopo (o di domani) avvisa di nuovo
 
     public WaterCard()
     {
@@ -29,7 +30,7 @@ public partial class WaterCard : CardBase
     {
         Today.Update(t => { t.WaterMl += SipMl; t.LastDrink = DateTime.Now; });
         _snoozeUntil = null;
-        _reminded = false;
+        Toast.Dismiss("acqua");
         Render(DateTime.Now);
     }
 
@@ -44,7 +45,6 @@ public partial class WaterCard : CardBase
     void Later()
     {
         _snoozeUntil = DateTime.Now.AddMinutes(10);
-        _reminded = false;
         Render(DateTime.Now);
     }
 
@@ -65,6 +65,7 @@ public partial class WaterCard : CardBase
         int goal = Goal, ml = Drunk, sip = SipMl, rest = Math.Max(0, goal - ml);
         var due = NextDue(now);
         var thirsty = due is DateTime d && now >= d;
+        Useful = due != null && now.TimeOfDay >= Hhmm(S.From, new TimeSpan(8, 30, 0));
         Big.Text = $"{Ui.Liters(ml)} di {Ui.Liters(goal)}";
         Left.Text = rest > 0 ? $"Nella bottiglia {Ui.Liters(rest)} · circa {(rest + sip - 1) / sip} sorsi"
                              : $"Hai bevuto tutta la bottiglia da {Ui.Liters(goal)}";
@@ -78,10 +79,11 @@ public partial class WaterCard : CardBase
         Extra = $"{Math.Min(100, ml * 100 / goal)}%";
         Level.Height = Bottle.Height * rest / goal;
         Highlight(thirsty);
-        if (thirsty && !_reminded)
+        if (!thirsty) Toast.Dismiss("acqua");
+        else if (_remindedFor != due)
         {
-            _reminded = true;
-            Toast.Show("Acqua", "È ora di un sorso d'acqua", Info.Color, ("Bevuto ✓", Drink), ("Tra 10 min", Later));
+            _remindedFor = due;
+            Toast.Show("acqua", "Acqua", "È ora di un sorso d'acqua", Info.Color, ("Bevuto ✓", Drink), ("Tra 10 min", Later));
         }
     }
 }

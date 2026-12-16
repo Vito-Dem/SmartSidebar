@@ -4,12 +4,8 @@
             xmlns:c="clr-namespace:SmartSidebar.Cards">
     <StackPanel>
         <StackPanel x:Name="List"/>
-        <TextBlock x:Name="Empty" Style="{StaticResource Small}" TextWrapping="Wrap"
-                   Text="Nessuna mail nuova. Qui compaiono quelle che il nuovo Outlook ti notifica."/>
-        <DockPanel Margin="0,8,0,0">
-            <Button Style="{StaticResource Chip}" Background="{StaticResource Sky}" Content="Apri Outlook" Click="Open_Click"/>
-            <Button Style="{StaticResource Chip}" Content="Scrivi" Click="Write_Click"/>
-            <TextBlock x:Name="Closed" Style="{StaticResource Small}" Text="Outlook è chiuso" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-        </DockPanel>
+        <TextBlock x:Name="Empty" Style="{StaticResource Small}" TextWrapping="Wrap"/>
+        <StackPanel x:Name="Errors"/>
+        <WrapPanel x:Name="Buttons" Margin="0,8,0,0"/>
     </StackPanel>
 </c:CardBase>

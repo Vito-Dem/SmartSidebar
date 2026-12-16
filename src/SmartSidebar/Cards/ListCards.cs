@@ -48,7 +48,7 @@ public abstract class ListCard : CardBase
     }
 }
 
-/// <summary>Servizi scelti in config.json: acceso se la porta risponde o la named pipe esiste.</summary>
+/// <summary>Servizi scelti nelle impostazioni: acceso se la porta risponde o la named pipe esiste.</summary>
 public class ServicesCard : ListCard
 {
     public ServicesCard() =>
@@ -61,7 +61,7 @@ public class ServicesCard : ListCard
                 Text(s.Name),
                 Pill(s.Up ? (s.Port > 0 ? $":{s.Port}" : "acceso") : "spento", Ui.Brush(s.Up ? "Mint" : "Muted")),
                 () => { if (s.Up && s.Port > 0) Ui.Open($"http://localhost:{s.Port}"); })),
-             "Nessun servizio: aggiungili in config.json, voce \"services\" (nome, tcp + porta o pipe).");
+             "Nessun servizio: aggiungili dalle impostazioni di questa card.");
     }
 }
 
@@ -73,6 +73,7 @@ public class PortsCard : ListCard
 
     void Render(List<PortRow> rows)
     {
+        Useful = rows.Count > 0;
         Extra = rows.Count > 0 ? rows.Count.ToString() : "";
         string[] colors = ["Peach", "Rose", "Sky", "Lilac", "Mint", "Butter"];
         Show(rows.Take(10).Select((p, i) =>
@@ -96,6 +97,7 @@ public class GitCard : ListCard
     {
         var dirty = repos.Where(r => r.Changes + r.Ahead + r.Behind > 0)
                          .OrderByDescending(r => r.Changes + r.Ahead + r.Behind).ToList();
+        Useful = dirty.Count > 0 || repos.Count == 0;  // nessun repository: la cartella e' da sistemare, meglio dirlo
         Extra = repos.Count > 0 ? $"{repos.Count - dirty.Count} di {repos.Count} in ordine" : "";
         var empty = repos.Count == 0 ? "Nessun repository in " + Path.GetFileName(Config.Expand(Config.Current.ProjectsRoot).TrimEnd('\\'))
                                      : "Tutto in ordine, niente lavoro a metà ✿";
@@ -111,7 +113,7 @@ public class GitCard : ListCard
     }
 }
 
-/// <summary>Pulsanti per aprire cartelle, programmi e indirizzi scelti in config.json.</summary>
+/// <summary>Pulsanti per aprire cartelle, programmi e indirizzi scelti nelle impostazioni.</summary>
 public class ActionsCard : CardBase
 {
     public ActionsCard()

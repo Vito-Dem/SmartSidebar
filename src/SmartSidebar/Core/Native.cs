@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace SmartSidebar.Core;
 
-/// <summary>Chiamate Win32 usate dalle card. Solo API per l'utente: niente registro, niente admin.</summary>
+/// <summary>Chiamate Win32 usate dalle card. Solo API per l'utente: niente admin.</summary>
 static class Native
 {
     [StructLayout(LayoutKind.Sequential)]
@@ -29,25 +29,33 @@ static class Native
     [DllImport("iphlpapi.dll")]
     static extern uint GetExtendedTcpTable(IntPtr table, ref int size, bool sort, int af, int tableClass, uint reserved);
 
-    /// <summary>(porta, pid) delle connessioni TCP IPv4 in ascolto.</summary>
+    /// <summary>(porta, pid) delle connessioni TCP in ascolto, IPv4 e IPv6 (molti dev server usano solo ::1).</summary>
     public static List<(int Port, int Pid)> TcpListeners()
     {
-        const int AF_INET = 2, TCP_TABLE_OWNER_PID_LISTENER = 3;
+        // MIB_TCPROW_OWNER_PID: state, localAddr, localPort, remoteAddr, remotePort, pid (6 DWORD)
+        // MIB_TCP6ROW_OWNER_PID: localAddr[16], scope, localPort, remoteAddr[16], scope, remotePort, state, pid
+        var res = Listeners(2 /* AF_INET */, row: 24, port: 8, pid: 20);
+        res.AddRange(Listeners(23 /* AF_INET6 */, row: 56, port: 20, pid: 52));
+        return res;
+    }
+
+    static List<(int Port, int Pid)> Listeners(int family, int row, int port, int pid)
+    {
+        const int TCP_TABLE_OWNER_PID_LISTENER = 3;
         var size = 0;
-        GetExtendedTcpTable(IntPtr.Zero, ref size, false, AF_INET, TCP_TABLE_OWNER_PID_LISTENER, 0);
+        GetExtendedTcpTable(IntPtr.Zero, ref size, false, family, TCP_TABLE_OWNER_PID_LISTENER, 0);
+        size += 20 * row;  // qualche porta puo' aprirsi fra le due chiamate
         var buf = Marshal.AllocHGlobal(size);
         try
         {
-            if (GetExtendedTcpTable(buf, ref size, false, AF_INET, TCP_TABLE_OWNER_PID_LISTENER, 0) != 0) return [];
+            if (GetExtendedTcpTable(buf, ref size, false, family, TCP_TABLE_OWNER_PID_LISTENER, 0) != 0) return [];
             var n = Marshal.ReadInt32(buf);
             var res = new List<(int, int)>(n);
             for (var i = 0; i < n; i++)
             {
-                // MIB_TCPROW_OWNER_PID: state, localAddr, localPort, remoteAddr, remotePort, pid (6 DWORD)
-                var row = buf + 4 + i * 24;
-                var raw = Marshal.ReadInt32(row + 8);
-                var port = ((raw & 0xFF) << 8) | ((raw >> 8) & 0xFF);  // porta in ordine di rete
-                res.Add((port, Marshal.ReadInt32(row + 20)));
+                var at = buf + 4 + i * row;
+                var raw = Marshal.ReadInt32(at + port);
+                res.Add((((raw & 0xFF) << 8) | ((raw >> 8) & 0xFF), Marshal.ReadInt32(at + pid)));  // porta in ordine di rete
             }
             return res;
         }

@@ -8,7 +8,8 @@ namespace SmartSidebar.Cards;
 /// <summary>Il brano in riproduzione in qualsiasi lettore che si mostra nei controlli multimediali di Windows.</summary>
 public partial class MusicCard : CardBase
 {
-    string _coverKey = "";
+    static DateTime? _lastPlayed;
+    byte[]? _cover;
 
     public MusicCard()
     {
@@ -18,14 +19,16 @@ public partial class MusicCard : CardBase
 
     void Render(NowPlaying m)
     {
+        if (m.State == "playing") _lastPlayed = DateTime.Now;
+        Useful = Smart.IsMusicOn(m.State, _lastPlayed, DateTime.Now);
         var on = m.State != "closed";
         Title.Text = on ? (m.Title.Length > 0 ? m.Title : "Senza titolo") : "Niente in riproduzione";
         Artist.Text = on ? m.Artist : "Apri Spotify, YouTube o un altro lettore";
         Extra = on ? m.App + (m.State == "paused" ? " · in pausa" : "") : "";
         Play.Content = m.State == "playing" ? "" : "";
-        var key = m.Title + m.Artist;
-        if (key == _coverKey) return;
-        _coverKey = key;
+        // la copertina spesso arriva qualche secondo dopo il titolo: conta l'immagine, non il brano
+        if (_cover == m.Cover || (_cover != null && m.Cover != null && _cover.AsSpan().SequenceEqual(m.Cover))) return;
+        _cover = m.Cover;
         Cover.ImageSource = m.Cover == null ? null : Load(m.Cover);
     }
 

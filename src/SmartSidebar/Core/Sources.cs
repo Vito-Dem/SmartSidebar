@@ -2,19 +2,22 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Management;
+using System.Net;
 using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using Microsoft.Data.Sqlite;
 using Windows.Media.Control;
 
 namespace SmartSidebar.Core;
 
 // ---------------------------------------------------------------- PC: CPU, RAM, disco
 
-public record SystemStats(double Cpu, double MemPct, double MemUsedGb, double MemTotGb, double DiskPct, double DiskFreeGb);
+public record SystemStats(double Cpu, double MemPct, double MemUsedGb, double MemTotGb, double DiskPct, double DiskFreeGb)
+{
+    public bool DiskTight => DiskPct > 90 && DiskFreeGb < 20;
+}
 
 public class CpuMeter
 {
@@ -84,11 +87,17 @@ public static class DevSources
     static readonly string[] Kinds = ["uvicorn", "gunicorn", "daphne", "flask", "streamlit", "jupyter", "celery",
                                       "vite", "next", "webpack", "http.server"];
 
+    /// <summary>Qualcuno risponde in locale, su IPv4 o IPv6.</summary>
     public static bool TcpOpen(int port)
     {
-        using var c = new TcpClient();
-        try { return c.ConnectAsync("127.0.0.1", port).Wait(400) && c.Connected; }
-        catch (AggregateException) { return false; }
+        using var stop = new CancellationTokenSource(400);
+        async Task<bool> Try(IPAddress ip)
+        {
+            using var c = new TcpClient(ip.AddressFamily);
+            try { await c.ConnectAsync(ip, port, stop.Token); return true; }
+            catch (Exception e) when (e is SocketException or OperationCanceledException) { return false; }
+        }
+        return Task.WhenAll(Try(IPAddress.Loopback), Try(IPAddress.IPv6Loopback)).GetAwaiter().GetResult().Any(ok => ok);
     }
 
     public static List<ServiceState> Services(Config cfg) => cfg.Services.Select(s =>
@@ -252,71 +261,6 @@ public static class Weather
         return res.EnumerateArray().Select(r => new Place(
             S(r, "name"), string.Join(", ", new[] { S(r, "admin1"), S(r, "country") }.Where(x => x.Length > 0)),
             r.GetProperty("latitude").GetDouble(), r.GetProperty("longitude").GetDouble())).ToList();
-    }
-}
-
-// ---------------------------------------------------------------- posta: notifiche del nuovo Outlook
-
-public class MailItem
-{
-    public string Id { get; set; } = "";
-    public string Sender { get; set; } = "";
-    public string Subject { get; set; } = "";
-    public DateTime Time { get; set; }
-}
-
-public record MailFeed(List<MailItem> Items, int Today, bool Running);
-
-/// <summary>
-/// Il nuovo Outlook non si lascia leggere da altri programmi; le sue notifiche si', dal registro locale delle
-/// notifiche di Windows (sola lettura). Si tengono solo mittente, oggetto e ora, in posta.json.
-/// </summary>
-public static class Mail
-{
-    public const string OutlookApp = "Microsoft.OutlookForWindows_8wekyb3d8bbwe!Microsoft.OutlookforWindows";
-
-    static readonly string Db = Environment.ExpandEnvironmentVariables(
-        @"%LOCALAPPDATA%\Microsoft\Windows\Notifications\wpndatabase.db");
-
-    public static bool OutlookRunning() => Process.GetProcessesByName("olk").Length > 0;
-
-    public static void OpenOutlook() => Ui.Open(@"shell:AppsFolder\" + OutlookApp);
-
-    public static MailFeed Read()
-    {
-        var known = Store.Load<List<MailItem>>("posta.json").DistinctBy(m => m.Id).ToDictionary(m => m.Id);
-        var changed = false;
-        if (File.Exists(Db))
-        {
-            using var con = new SqliteConnection(new SqliteConnectionStringBuilder
-            {
-                DataSource = Db, Mode = SqliteOpenMode.ReadOnly, DefaultTimeout = 3,
-            }.ToString());
-            con.Open();
-            using var cmd = con.CreateCommand();
-            cmd.CommandText = "select n.Id, n.ArrivalTime, n.Payload from Notification n join NotificationHandler h " +
-                              "on h.RecordId = n.HandlerId where h.PrimaryId like 'Microsoft.OutlookForWindows%' " +
-                              "and n.Type = 'toast'";
-            using var r = cmd.ExecuteReader();
-            while (r.Read())
-            {
-                var id = r.GetInt64(0).ToString(CultureInfo.InvariantCulture);
-                if (known.ContainsKey(id)) continue;
-                var xml = r.GetValue(2) is byte[] b ? System.Text.Encoding.UTF8.GetString(b) : r.GetValue(2)?.ToString() ?? "";
-                var texts = Regex.Matches(xml, @"<text[^>]*>(.*?)</text>", RegexOptions.Singleline)
-                                 .Select(m => System.Net.WebUtility.HtmlDecode(m.Groups[1].Value).Trim()).ToList();
-                if (texts.Count == 0) continue;
-                known[id] = new MailItem
-                {
-                    Id = id, Sender = texts[0], Subject = texts.Count > 1 ? texts[1] : "",
-                    Time = DateTime.FromFileTimeUtc(r.GetInt64(1)).ToLocalTime(),
-                };
-                changed = true;
-            }
-        }
-        var items = known.Values.OrderByDescending(m => m.Time).Take(12).ToList();
-        if (changed) Store.Save("posta.json", items);
-        return new(items, items.Count(m => m.Time.Date == DateTime.Today), OutlookRunning());
     }
 }
 
