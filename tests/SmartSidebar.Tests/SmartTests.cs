@@ -10,7 +10,12 @@ public class SmartTests
     {
         static ClaudeSession S(string id, ClaudeState st, int minAgo) => new(id, id, "", st, Now.AddMinutes(-minAgo), "");
         var list = new[] { S("aspetta", ClaudeState.Waiting, 500), S("lavora", ClaudeState.Working, 500), S("appena", ClaudeState.Done, 20), S("vecchia", ClaudeState.Done, 61) };
-        Assert.Equal(["aspetta", "lavora", "appena"], Smart.Current(list, Now).Select(s => s.Id));
+        Assert.Equal(["aspetta", "lavora", "appena"], Smart.Current(list, Now, TimeSpan.FromHours(1)).Select(s => s.Id));
+        // durata scelta nelle impostazioni: 15 minuti tolgono anche quella di 20 minuti fa, un giorno le tiene tutte
+        Assert.Equal(["aspetta", "lavora"], Smart.Current(list, Now, TimeSpan.FromMinutes(15)).Select(s => s.Id));
+        Assert.Equal(["aspetta", "lavora", "appena", "vecchia"], Smart.Current(list, Now, TimeSpan.FromDays(1)).Select(s => s.Id));
+        // 0: le finite spariscono subito, chi lavora o aspetta resta
+        Assert.Equal(["aspetta", "lavora"], Smart.Current(list, Now, TimeSpan.Zero).Select(s => s.Id));
     }
 
     [Fact]

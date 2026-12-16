@@ -91,7 +91,7 @@ tutte le card. Le regole stanno in `Core/Smart.cs`.
 
 | Card | Compare se |
 |------|------------|
-| Claude | lavora, ti aspetta o ha finito da meno di un'ora |
+| Claude | lavora, ti aspetta o ha finito da meno di un'ora (la durata si cambia nelle sue impostazioni, da 0 a 1440 minuti) |
 | Posta | c'è posta da leggere o un account non si collega |
 | Musica | suona qualcosa, o è in pausa da meno di 10 minuti |
 | Acqua | siamo nella fascia dei promemoria e la bottiglia non è finita |
