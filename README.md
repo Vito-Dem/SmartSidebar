@@ -16,6 +16,13 @@ dotnet test
 
 ## Installazione
 
+Il modo più semplice: scarica `SmartSidebar-Setup.exe` dall'ultima
+[release](https://github.com/Vito-Dem/SmartSidebar/releases/latest) e aprilo. Installa solo per il tuo utente, senza
+permessi di amministratore, mette il collegamento nel menu Start e si disinstalla da Impostazioni di Windows > App (i dati in
+`%APPDATA%\SmartSidebar` restano). Serve il runtime desktop di .NET 10: se manca, l'installer apre la pagina per scaricarlo.
+
+Dal codice sorgente:
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File installa.ps1
 ```
@@ -32,7 +39,8 @@ Senza quel clic non si installa niente; il controllo si spegne da Impostazioni >
 aggiorna.
 
 Per pubblicare una versione: alza `<Version>` in `src/SmartSidebar/SmartSidebar.csproj` e manda il tag corrispondente.
-GitHub Actions (`.github/workflows/release.yml`) esegue i test, compila e crea la release con lo zip.
+GitHub Actions (`.github/workflows/release.yml`) esegue i test, compila e crea la release con l'installer
+(`installer/SmartSidebar.iss`, Inno Setup) e lo zip. Avviato a mano da Actions compila e basta, senza pubblicare.
 
 ```powershell
 git tag v0.4.0

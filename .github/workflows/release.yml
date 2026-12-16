@@ -1,9 +1,11 @@
-# Un tag come v0.4.0 crea la release con lo zip che la barra scarica per aggiornarsi (Core/Updater.cs).
+# Un tag come v0.4.0 crea la release con l'installer e lo zip che la barra scarica per aggiornarsi (Core/Updater.cs).
+# Avviato a mano (Actions > Release > Run workflow) compila e basta: zip e installer restano tra gli artifact, per provarli.
 name: Release
 
 on:
   push:
     tags: ['v*.*.*']
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -12,11 +14,21 @@ jobs:
   release:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
+
+      - name: Versione
+        id: version
+        shell: pwsh
+        run: |
+          $project = (Select-Xml -Path src/SmartSidebar/SmartSidebar.csproj -XPath '//Version').Node.InnerText
+          if ('${{ github.ref_type }}' -eq 'tag' -and '${{ github.ref_name }}'.TrimStart('v') -ne $project) {
+            Write-Error "Il tag ${{ github.ref_name }} non corrisponde a <Version>$project</Version> nel progetto"; exit 1
+          }
+          "value=$project" >> $env:GITHUB_OUTPUT
 
       - name: Test
         run: dotnet test -c Release -nologo
@@ -24,12 +36,29 @@ jobs:
       - name: Compila
         shell: pwsh
         run: |
-          $version = '${{ github.ref_name }}'.TrimStart('v')
-          dotnet publish src/SmartSidebar -c Release -r win-x64 --self-contained false -p:Version=$version -o out -nologo
+          dotnet publish src/SmartSidebar -c Release -r win-x64 --self-contained false -p:Version=${{ steps.version.outputs.value }} -o out -nologo
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Compress-Archive -Path out/* -DestinationPath SmartSidebar-win-x64.zip
 
+      - name: Installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE -ne 0) { exit 1 } }
+          & $iscc /Q "/DVersion=${{ steps.version.outputs.value }}" "/DSource=$PWD\out" installer\SmartSidebar.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Artifact
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v5
+        with:
+          name: SmartSidebar-${{ steps.version.outputs.value }}
+          path: |
+            SmartSidebar-Setup.exe
+            SmartSidebar-win-x64.zip
+
       - name: Pubblica
+        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create '${{ github.ref_name }}' SmartSidebar-win-x64.zip --title 'SmartSidebar ${{ github.ref_name }}' --generate-notes
+        run: gh release create '${{ github.ref_name }}' SmartSidebar-Setup.exe SmartSidebar-win-x64.zip --title 'SmartSidebar ${{ github.ref_name }}' --generate-notes
