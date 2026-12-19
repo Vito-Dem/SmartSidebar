@@ -86,6 +86,10 @@ public class Config
     /// <summary>Scorciatoie in tutto Windows; vuote = disattivate.</summary>
     public string ToggleKey { get; set; } = "Ctrl+Alt+S";
     public string PaletteKey { get; set; } = "Ctrl+Alt+J";
+    /// <summary>Schermo della barra (\\.\DISPLAY2); vuoto o scollegato = il principale.</summary>
+    public string Screen { get; set; } = "";
+    /// <summary>Bordo destro invece del sinistro.</summary>
+    public bool RightSide { get; set; }
     /// <summary>Dopo quanti secondi spariscono gli avvisi; 0 = restano finche' non li chiudi.</summary>
     public int ToastSeconds { get; set; } = 6;
     /// <summary>Cerca le nuove versioni nelle release di GitHub.</summary>

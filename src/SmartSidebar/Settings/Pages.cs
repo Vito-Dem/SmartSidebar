@@ -19,6 +19,8 @@ public class GeneralPage : SettingsPage
     readonly TextBox _name, _toast;
     readonly CheckBox _auto, _updates;
     readonly HotkeyBox _toggle, _palette;
+    readonly List<Screen> _screens = Screens.All();
+    readonly ComboBox _screen, _side;
     readonly TextBlock _updateStatus = new() { Foreground = Ui.Brush("Sub"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
 
     public GeneralPage(Config cfg) : base(cfg)
@@ -29,7 +31,12 @@ public class GeneralPage : SettingsPage
         _updates = Check("Avvisami quando c'è una nuova versione", cfg.CheckUpdates);
         _toggle = new HotkeyBox(Hotkey.Parse(cfg.ToggleKey));
         _palette = new HotkeyBox(Hotkey.Parse(cfg.PaletteKey));
+        var primary = Screens.Pick(_screens, "");
+        _screen = Combo(_screens.Select(s => Screens.Label(s, primary)), _screens.IndexOf(Screens.Pick(_screens, cfg.Screen)));
+        _side = Combo(["A sinistra", "A destra"], cfg.RightSide ? 1 : 0);
         Add(Label("Come ti chiami? (per il saluto)"), _name, _auto,
+            // con uno schermo solo non c'e' niente da scegliere
+            _screens.Count > 1 ? Columns([1, 1], Field("Su quale schermo", _screen), Field("Su quale bordo", _side)) : Field("Su quale bordo", _side),
             Field("Gli avvisi spariscono dopo (secondi)", _toast),
             Note("Con 0 restano finché non li chiudi. Se ci passi sopra col mouse aspettano."),
             Columns([1, 1], Field("Scorciatoia: mostra o nascondi la barra", _toggle), Field("Scorciatoia: comandi veloci", _palette)),
@@ -99,6 +106,10 @@ public class GeneralPage : SettingsPage
         Cfg.UserName = _name.Text.Trim();
         Cfg.StartWithWindows = _auto.IsChecked == true;
         Cfg.CheckUpdates = _updates.IsChecked == true;
+        Cfg.RightSide = _side.SelectedIndex == 1;
+        // il principale resta "vuoto": cosi' segue Windows se si cambia quale e' il principale
+        if (_screens.Count > 1 && _screen.SelectedIndex >= 0)
+            Cfg.Screen = _screens[_screen.SelectedIndex] is { Primary: false } s ? s.Device : "";
         return null;
     }
 }
