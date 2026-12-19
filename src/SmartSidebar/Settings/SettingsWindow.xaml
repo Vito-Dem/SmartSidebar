@@ -11,6 +11,9 @@
                             Foreground="{StaticResource Text}" Click="Cancel_Click" Padding="16,6"/>
                     <Button Style="{StaticResource Chip}" Content="Salva" Background="{StaticResource Mint}" Click="Save_Click" Padding="16,6" Margin="0"/>
                 </StackPanel>
+                <Button DockPanel.Dock="Left" Style="{StaticResource Chip}" Content="Feedback" Background="{StaticResource Field}"
+                        Foreground="{StaticResource Text}" Click="Feedback_Click" Padding="16,6" Margin="0,0,16,0" VerticalAlignment="Center"
+                        ToolTip="Segnala un problema o proponi un'idea su GitHub"/>
                 <TextBlock x:Name="Error" Foreground="{StaticResource Coral}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0"/>
             </DockPanel>
         </Border>

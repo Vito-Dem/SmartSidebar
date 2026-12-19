@@ -134,6 +134,8 @@ public partial class SettingsWindow : Window
         Refresh();
     }
 
+    void Feedback_Click(object sender, RoutedEventArgs e) => Ui.OpenUrl($"https://github.com/{Updater.Repo}/issues");
+
     // ---- salvataggio
 
     void Cancel_Click(object sender, RoutedEventArgs e) => Close();

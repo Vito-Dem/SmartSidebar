@@ -62,7 +62,8 @@ git push origin v0.4.0
 - `Ctrl+Alt+S` nasconde / mostra la barra. `Ctrl+Alt+J` apre i comandi veloci. Si cambiano da Impostazioni > Generale.
 - Tasto destro sulla barra: comandi veloci, aggiorna, impostazioni, nascondi, esci.
 - Ingranaggio in alto: Impostazioni, una voce per ogni funzione (cosa mostra, dove sta nella barra, le sue opzioni).
-  Passando col mouse su una card compare un ingranaggio che apre direttamente le sue.
+  Passando col mouse su una card compare un ingranaggio che apre direttamente le sue. «Feedback», in basso, apre la
+  [pagina delle segnalazioni](https://github.com/Vito-Dem/SmartSidebar/issues) su GitHub.
 - Con un video o un gioco a schermo intero la barra si fa da parte.
 - Gli avvisi spariscono da soli dopo 6 secondi, ma non mentre ci stai sopra col mouse. La durata si cambia da
   Impostazioni > Generale (0 = restano finché non li chiudi).
