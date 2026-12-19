@@ -1,5 +1,7 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using SmartSidebar.Core;
@@ -7,7 +9,7 @@ using SmartSidebar.Core;
 namespace SmartSidebar;
 
 /// <summary>
-/// Piccoli avvisi accanto alla barra, impilati dal basso: spariscono da soli dopo i secondi scelti nelle impostazioni,
+/// Piccoli avvisi accanto alla barra, sul suo schermo, impilati dal basso: spariscono da soli dopo i secondi scelti nelle impostazioni,
 /// ma non mentre ci stai sopra col mouse. Quelli che non entrano nello schermo aspettano il loro turno. Un avviso con
 /// la stessa chiave prende il posto del precedente.
 /// </summary>
@@ -97,32 +99,43 @@ public class Toast : Window
         foreach (var t in Open.Where(t => t._key == key).ToList()) t.Close();
     }
 
-    // in basso a sinistra, appena a destra della barra; i piu' vecchi in basso
+    // in basso accanto alla barra, sul suo schermo e dalla parte libera; i piu' vecchi in basso. In pixel fisici:
+    // con schermi a scale diverse i DIP di WPF non dicono su quale schermo si finisce
     static void Arrange()
     {
         var bar = Application.Current.MainWindow;
-        var work = SystemParameters.WorkArea;
-        // niente bar.Left: mentre la barra si aggancia, Windows la sposta per un attimo e gli avvisi finirebbero lontani
-        var left = Math.Max(work.Left, bar?.IsVisible == true ? bar.ActualWidth : 0) + 12;
-        var bottom = work.Bottom - 12;
+        var screen = Screens.Chosen();
+        var (work, bounds, k, right) = (screen.Work, screen.Bounds, screen.Scale, Config.Current.RightSide);
+        // niente posizione della barra: mentre si aggancia, Windows la sposta per un attimo e gli avvisi finirebbero
+        // lontani. Lo spazio libero dello schermo la esclude gia', tranne appena prima che si agganci
+        var barWidth = bar?.IsVisible == true ? bar.Width * k : 0;
+        var edge = right ? Math.Min(work.Right, bounds.Right - barWidth) - 12 * k : Math.Max(work.Left, bounds.Left + barWidth) + 12 * k;
+        var bottom = work.Bottom - 12 * k;
         foreach (var t in Open) Place(t);
         while (Waiting.Count > 0)
         {
             var t = Waiting[0];
             ((FrameworkElement)t.Content).Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            if (Open.Count > 0 && bottom - ((FrameworkElement)t.Content).DesiredSize.Height < work.Top) return;
+            if (Open.Count > 0 && bottom - ((FrameworkElement)t.Content).DesiredSize.Height * k < work.Top) return;
             Waiting.RemoveAt(0);
             Open.Add(t);
-            t.Left = left;
+            Place(t);  // prima di comparire, cosi' non lampeggia nel punto sbagliato
             t.Show();
-            Place(t);
         }
 
         void Place(Toast t)
         {
-            t.Left = left;
-            t.Top = bottom - t.ActualHeight;
-            bottom = t.Top - Gap;
+            var size = t.IsLoaded ? new Size(t.ActualWidth, t.ActualHeight) : ((FrameworkElement)t.Content).DesiredSize;
+            var top = bottom - size.Height * k;
+            var left = right ? edge - size.Width * k : edge;
+            SetWindowPos(new WindowInteropHelper(t).EnsureHandle(), IntPtr.Zero, (int)Math.Round(left), (int)Math.Round(top), 0, 0,
+                         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            bottom = top - Gap * k;
         }
     }
+
+    const uint SWP_NOSIZE = 0x1, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
+
+    [DllImport("user32.dll")]
+    static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
 }

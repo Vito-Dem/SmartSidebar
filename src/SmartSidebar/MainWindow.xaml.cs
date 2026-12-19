@@ -11,14 +11,13 @@ using SmartSidebar.Settings;
 
 namespace SmartSidebar;
 
-/// <summary>Barra agganciata al bordo sinistro (AppBar di Windows): le altre finestre non la coprono.</summary>
+/// <summary>Barra agganciata a un bordo dello schermo scelto (AppBar di Windows): le altre finestre non la coprono.</summary>
 public partial class MainWindow : Window
 {
-    const int HotkeyToggle = 1, HotkeyPalette = 2, WM_HOTKEY = 0x0312, ABE_LEFT = 0, ABN_POSCHANGED = 1, ABN_FULLSCREENAPP = 2;
+    const int HotkeyToggle = 1, HotkeyPalette = 2, WM_HOTKEY = 0x0312, WM_DISPLAYCHANGE = 0x007E, ABE_LEFT = 0, ABE_RIGHT = 2, ABN_POSCHANGED = 1, ABN_FULLSCREENAPP = 2;
     const uint ABM_NEW = 0, ABM_REMOVE = 1, ABM_QUERYPOS = 2, ABM_SETPOS = 3;
     const uint SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10, SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2;
     static readonly IntPtr HWND_BOTTOM = 1;
-    const int SM_CYSCREEN = 1;
 
     readonly int _appBarMsg = RegisterWindowMessage("SmartSidebar.AppBar");
     readonly int _taskbarCreated = RegisterWindowMessage("TaskbarCreated");
@@ -33,6 +32,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Slide.X = HiddenX;
         ContentRendered += (_, _) =>
         {
             Animate(true);
@@ -106,6 +106,7 @@ public partial class MainWindow : Window
         if (_settings != null) { _settings.Activate(); _settings.Select(page); return; }
         // sospese: cosi' si possono ripremere nelle impostazioni per sceglierle di nuovo
         UnregisterHotkeys();
+        var (screen, right) = (Config.Current.Screen, Config.Current.RightSide);
         var saved = false;
         try
         {
@@ -118,6 +119,8 @@ public partial class MainWindow : Window
             RegisterHotkeys();
         }
         if (!saved) return;
+        // altro schermo o altro bordo: basta chiedere il posto nuovo, Windows libera da solo quello vecchio
+        if (_docked && (Config.Current.Screen, Config.Current.RightSide) != (screen, right)) Reposition();
         Mail.Reset();
         BuildCards();
         UpdateClock();
@@ -295,15 +298,20 @@ public partial class MainWindow : Window
         _docked = false;
     }
 
-    // Chiede a Windows lo spazio sul bordo sinistro dello schermo principale e ci mette la finestra (pixel fisici).
+    // Chiede a Windows lo spazio sul bordo scelto dello schermo scelto e ci mette la finestra (pixel fisici).
     void Reposition()
     {
-        int width = (int)(Width * VisualTreeHelper.GetDpi(this).DpiScaleX);
+        var screen = Screens.Chosen();
+        var right = Config.Current.RightSide;
+        // con la scala dello schermo di arrivo, non di quello dove sta adesso
+        int width = (int)Math.Round(Width * screen.Scale);
+        var b = screen.Bounds;
         var abd = NewData();
-        abd.uEdge = ABE_LEFT;
-        abd.rc = new RECT { left = 0, top = 0, right = width, bottom = GetSystemMetrics(SM_CYSCREEN) };
+        abd.uEdge = right ? ABE_RIGHT : ABE_LEFT;
+        abd.rc = new RECT { left = right ? b.Right - width : b.Left, top = b.Top, right = right ? b.Right : b.Left + width, bottom = b.Bottom };
         SHAppBarMessage(ABM_QUERYPOS, ref abd);
-        abd.rc.right = abd.rc.left + width;
+        if (right) abd.rc.left = abd.rc.right - width;
+        else abd.rc.right = abd.rc.left + width;
         SHAppBarMessage(ABM_SETPOS, ref abd);
         SetWindowPos(_hwnd, IntPtr.Zero, abd.rc.left, abd.rc.top, width, abd.rc.bottom - abd.rc.top,
                      SWP_NOZORDER | SWP_NOACTIVATE);
@@ -316,19 +324,34 @@ public partial class MainWindow : Window
         if (on) SetWindowPos(_hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
 
+    // Spostata su uno schermo con un'altra scala Windows la ridimensiona a modo suo: si rimette a posto.
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        if (_docked) Dispatcher.BeginInvoke(Reposition);
+    }
+
     void Toggle()
     {
         if (_shown) Animate(false, () => { Undock(); Hide(); });
-        else { Show(); Dock(); Animate(true); }
+        else
+        {
+            // nascosta del tutto: il lato puo' essere cambiato intanto, riparte dal bordo giusto
+            if (!IsVisible) { Slide.BeginAnimation(TranslateTransform.XProperty, null); Slide.X = HiddenX; }
+            Show(); Dock(); Animate(true);
+        }
     }
 
-    // Scorre da/verso sinistra con dissolvenza; parte dal punto attuale, quindi si puo' invertire a meta'.
+    // Spostata appena fuori dal suo bordo: da li' entra ed esce.
+    double HiddenX => Config.Current.RightSide ? Width : -Width;
+
+    // Scorre da/verso il bordo con dissolvenza; parte dal punto attuale, quindi si puo' invertire a meta'.
     void Animate(bool show, Action? done = null)
     {
         _shown = show;
         var duration = TimeSpan.FromMilliseconds(show ? 280 : 200);
         var ease = new CubicEase { EasingMode = show ? EasingMode.EaseOut : EasingMode.EaseIn };
-        var slide = new DoubleAnimation(show ? 0 : -Width, duration) { EasingFunction = ease };
+        var slide = new DoubleAnimation(show ? 0 : HiddenX, duration) { EasingFunction = ease };
         if (done != null) slide.Completed += (_, _) => { if (_shown == show) done(); };
         Slide.BeginAnimation(TranslateTransform.XProperty, slide);
         Panel.BeginAnimation(OpacityProperty, new DoubleAnimation(show ? 1 : 0, duration) { EasingFunction = ease });
@@ -339,6 +362,8 @@ public partial class MainWindow : Window
         if (msg == WM_HOTKEY && wParam == HotkeyToggle) { Toggle(); handled = true; }
         else if (msg == WM_HOTKEY && wParam == HotkeyPalette) { OpenPalette(); handled = true; }
         else if (msg == _appBarMsg && wParam == ABN_POSCHANGED && _docked) Reposition();
+        // schermo collegato o staccato, risoluzione cambiata: se quello scelto non c'e' piu' va sul principale
+        else if (msg == WM_DISPLAYCHANGE && _docked) Dispatcher.BeginInvoke(Reposition);
         else if (msg == _appBarMsg && wParam == ABN_FULLSCREENAPP) FullScreen(lParam != 0);
         else if (msg == _taskbarCreated && _docked) { _docked = false; Dock(); }  // Esplora risorse riavviato: ha scordato le barre
         return IntPtr.Zero;
@@ -354,6 +379,5 @@ public partial class MainWindow : Window
 
     [DllImport("shell32.dll")] static extern IntPtr SHAppBarMessage(uint msg, ref APPBARDATA data);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int RegisterWindowMessage(string name);
-    [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
 }

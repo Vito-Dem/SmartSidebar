@@ -56,7 +56,9 @@ git push origin v0.4.0
 
 ## Uso
 
-- Si aggancia al bordo sinistro dello schermo principale: le finestre massimizzate non la coprono.
+- Si aggancia a un bordo dello schermo e le finestre massimizzate non la coprono. Di partenza sta a sinistra sullo schermo
+  principale; da Impostazioni > Generale si sceglie il bordo (sinistro o destro) e, con più schermi, su quale. Se quello
+  scelto viene scollegato torna sul principale.
 - `Ctrl+Alt+S` nasconde / mostra la barra. `Ctrl+Alt+J` apre i comandi veloci. Si cambiano da Impostazioni > Generale.
 - Tasto destro sulla barra: comandi veloci, aggiorna, impostazioni, nascondi, esci.
 - Ingranaggio in alto: Impostazioni, una voce per ogni funzione (cosa mostra, dove sta nella barra, le sue opzioni).
