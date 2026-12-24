@@ -1,7 +1,7 @@
 # SmartSidebar
 
 Barra laterale per Windows, in C# + WPF su .NET 10. Open source con [licenza MIT](LICENSE) ·
-[Code signing policy](CODE_SIGNING_POLICY.md)
+[Firma e privacy](CODE_SIGNING_POLICY.md)
 
 Da un'idea di [@agostinocolamussi](https://github.com/agostinocolamussi).
 
@@ -23,6 +23,15 @@ Il modo più semplice: scarica `SmartSidebar-Setup.exe` dall'ultima
 [release](https://github.com/Vito-Dem/SmartSidebar/releases/latest) e aprilo. Installa solo per il tuo utente, senza
 permessi di amministratore, mette il collegamento nel menu Start e si disinstalla da Impostazioni di Windows > App (i dati in
 `%APPDATA%\SmartSidebar` restano). Serve il runtime desktop di .NET 10: se manca, l'installer apre la pagina per scaricarlo.
+
+L'installer non ha ancora una firma digitale, quindi Windows può mostrare «PC protetto da Windows»: clicca «Ulteriori
+informazioni» e poi «Esegui comunque». Se è attivo Controllo intelligente delle app, Windows può bloccarlo del tutto. Per
+controllare che il file sia quello della release, confronta la sua impronta con quella scritta accanto al file nella pagina
+della release:
+
+```powershell
+Get-FileHash .\SmartSidebar-Setup.exe -Algorithm SHA256
+```
 
 Dal codice sorgente:
 
@@ -141,6 +150,5 @@ La variabile d'ambiente `SMARTSIDEBAR_DATA` sposta tutto in un'altra cartella (c
 
 ## Licenza e firma
 
-[MIT](LICENSE). Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
-[SignPath Foundation](https://signpath.org): cosa viene firmato, da chi e quali connessioni fa il programma sono nella
-[Code signing policy](CODE_SIGNING_POLICY.md).
+[MIT](LICENSE). Le release non sono ancora firmate: come vengono compilate, come controllarle e quali connessioni fa il
+programma sono in [Firma e privacy](CODE_SIGNING_POLICY.md) (in inglese).

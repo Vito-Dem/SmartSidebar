@@ -1,27 +1,37 @@
-# Code signing policy
+# Code signing and privacy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)
+**SmartSidebar releases are not digitally signed yet.** Windows may therefore show a SmartScreen warning ("Windows protected
+your PC") when you open the installer: choose "More info", then "Run anyway". If Smart App Control is on, Windows may block
+the installer altogether.
 
 SmartSidebar is a sidebar for Windows, open source under the [MIT license](LICENSE). What it does is described in the
 [README](README.md).
 
-## What gets signed
+## How releases are built
 
-Only binaries built from this repository by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml))
-from a version tag: `SmartSidebar.exe`, `SmartSidebar.dll` and the installer `SmartSidebar-Setup.exe`, published as
-[GitHub releases](https://github.com/Vito-Dem/SmartSidebar/releases). Third-party libraries (MailKit, MimeKit,
-System.Management and the other NuGet packages) are included as published by their authors and are not re-signed. Every
-signing request is approved by hand.
+The files published as [GitHub releases](https://github.com/Vito-Dem/SmartSidebar/releases), `SmartSidebar-Setup.exe` and
+`SmartSidebar-win-x64.zip`, are built from this repository by GitHub Actions
+([`.github/workflows/release.yml`](.github/workflows/release.yml)) from a version tag. Third-party libraries (MailKit, MimeKit,
+System.Management and the other NuGet packages) are included as published by their authors.
+
+## How to check a download
+
+GitHub shows the SHA-256 digest of each file on the release page. Compare it with the one of the file you downloaded:
+
+```powershell
+Get-FileHash .\SmartSidebar-Setup.exe -Algorithm SHA256
+```
+
+The update button in the bar makes the same check on the zip before installing it.
 
 ## Team roles
 
 SmartSidebar is maintained by one person.
 
 - Committers and reviewers: [Vito-Dem](https://github.com/Vito-Dem)
-- Approvers: [Vito-Dem](https://github.com/Vito-Dem)
+- Releases: [Vito-Dem](https://github.com/Vito-Dem)
 
-Changes from anyone else arrive as pull requests and are reviewed before they are merged. All team members use multi-factor
-authentication on GitHub and SignPath.
+Changes from anyone else arrive as pull requests and are reviewed before they are merged.
 
 ## Privacy policy
 

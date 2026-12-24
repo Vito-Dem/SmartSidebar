@@ -67,5 +67,7 @@ jobs:
 
           **Installazione:** scarica `SmartSidebar-Setup.exe` e aprilo (serve .NET 10 Desktop Runtime). Chi ha già SmartSidebar riceve l'aggiornamento dal pallino verde in alto nella barra.
 
-          [Code signing policy](https://github.com/${{ github.repository }}/blob/main/CODE_SIGNING_POLICY.md) · [Licenza MIT](https://github.com/${{ github.repository }}/blob/main/LICENSE)
+          **Se Windows mostra «PC protetto da Windows»:** l'installer non ha ancora una firma digitale. Clicca «Ulteriori informazioni» e poi «Esegui comunque».
+
+          [Firma e privacy](https://github.com/${{ github.repository }}/blob/main/CODE_SIGNING_POLICY.md) · [Licenza MIT](https://github.com/${{ github.repository }}/blob/main/LICENSE)
           '@
